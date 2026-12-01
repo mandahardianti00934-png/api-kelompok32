@@ -9,7 +9,8 @@ class CategoryController extends Controller
 {
     public function index()
     {
-        $categories = Category::orderBy('id', 'desc')->paginate(5);
+        $categories = Category::orderBy('id_category', 'desc')->paginate(5);
+
         return view('pages.category.index', compact('categories'));
     }
 
@@ -38,12 +39,14 @@ class CategoryController extends Controller
     public function show($id)
     {
         $category = Category::findOrFail($id);
+
         return view('pages.category.show', compact('category'));
     }
 
     public function edit($id)
     {
         $category = Category::findOrFail($id);
+
         return view('pages.category.edit', compact('category'));
     }
 
