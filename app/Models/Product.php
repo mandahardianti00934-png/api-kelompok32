@@ -15,11 +15,12 @@ class Product extends Model
         'stock_product',
         'price_product',
         'desc_product',
+        'image_base64',
         'id_category',
     ];
 
     /**
-     * Relasi Many-to-One: Setiap produk dimiliki oleh satu kategori produk.
+     * Relasi Many-to-One: Setiap produk dimiliki oleh satu kategori.
      */
     public function category(): BelongsTo
     {

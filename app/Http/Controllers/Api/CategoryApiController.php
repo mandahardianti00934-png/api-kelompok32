@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Category;
+use App\Models\ForensicCase;
 use App\Models\Product;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -11,24 +12,20 @@ use Illuminate\Support\Facades\Validator;
 
 class CategoryApiController extends Controller
 {
-    /**
-     * GET /api/categories
-     */
     public function index(): JsonResponse
     {
-        $categories = Category::orderBy('id_category', 'asc')->get();
+        $categories = Category::withCount(['products', 'forensicCases'])
+            ->orderBy('id_category', 'asc')
+            ->get();
 
         return response()->json([
             'success'    => true,
-            'message'    => 'Daftar kategori produk berhasil diambil',
+            'message'    => 'Daftar kategori berhasil diambil',
             'total_data' => $categories->count(),
             'data'       => $categories,
         ], 200);
     }
 
-    /**
-     * POST /api/categories
-     */
     public function store(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
@@ -39,7 +36,7 @@ class CategoryApiController extends Controller
         if ($validator->fails()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Validasi kategori produk gagal',
+                'message' => 'Validasi kategori gagal',
                 'errors'  => $validator->errors(),
             ], 422);
         }
@@ -48,17 +45,16 @@ class CategoryApiController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Kategori produk berhasil ditambahkan',
+            'message' => 'Kategori berhasil ditambahkan',
             'data'    => $category,
         ], 201);
     }
 
-    /**
-     * GET /api/categories/{id}
-     */
     public function show($id): JsonResponse
     {
-        $category = Category::find($id);
+        $category = Category::with(['products', 'forensicCases'])
+            ->withCount(['products', 'forensicCases'])
+            ->find($id);
 
         if (!$category) {
             return response()->json([
@@ -70,14 +66,11 @@ class CategoryApiController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Detail kategori produk berhasil diambil',
+            'message' => 'Detail kategori berhasil diambil',
             'data'    => $category,
         ], 200);
     }
 
-    /**
-     * PUT / PATCH /api/categories/{id}
-     */
     public function update(Request $request, $id): JsonResponse
     {
         $category = Category::find($id);
@@ -107,14 +100,11 @@ class CategoryApiController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Kategori produk berhasil diperbarui',
+            'message' => 'Kategori berhasil diperbarui',
             'data'    => $category,
         ], 200);
     }
 
-    /**
-     * DELETE /api/categories/{id}
-     */
     public function destroy($id): JsonResponse
     {
         $category = Category::find($id);
@@ -127,11 +117,10 @@ class CategoryApiController extends Controller
             ], 404);
         }
 
-        // Cegah penghapusan jika kategori masih digunakan oleh produk (Foreign Key)
-        if (Product::where('id_category', $id)->exists()) {
+        if (Product::where('id_category', $id)->exists() || ForensicCase::where('id_category', $id)->exists()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Kategori "' . $category->category_name . '" tidak dapat dihapus karena masih digunakan oleh produk',
+                'message' => 'Kategori "' . $category->category_name . '" tidak dapat dihapus karena masih berelasi dengan produk atau kasus forensik',
             ], 422);
         }
 

@@ -5,15 +5,16 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ProductResource;
 use App\Models\Product;
+use App\Support\Base64ImageHelper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use InvalidArgumentException;
 
 class ProductApiController extends Controller
 {
     /**
      * GET /api/products
-     * Mengambil seluruh data produk beserta relasi kategori menggunakan ProductResource.
      */
     public function index(): JsonResponse
     {
@@ -29,7 +30,6 @@ class ProductApiController extends Controller
 
     /**
      * POST /api/products
-     * Memvalidasi input JSON dan menyimpan data produk baru ke database.
      */
     public function store(Request $request): JsonResponse
     {
@@ -39,6 +39,8 @@ class ProductApiController extends Controller
             'price_product' => 'required|integer|min:0',
             'desc_product'  => 'required|string',
             'id_category'   => 'required|exists:category_product,id_category',
+            'image'         => 'nullable|image|mimes:jpeg,jpg,png,webp,gif|max:2048',
+            'image_base64'  => 'nullable|string',
         ]);
 
         if ($validator->fails()) {
@@ -49,7 +51,24 @@ class ProductApiController extends Controller
             ], 422);
         }
 
-        $product = Product::create($validator->validated());
+        $data = $validator->validated();
+        unset($data['image']);
+
+        try {
+            if ($request->hasFile('image')) {
+                $data['image_base64'] = Base64ImageHelper::encodeUploadedFile($request->file('image'));
+            } elseif ($request->filled('image_base64')) {
+                $data['image_base64'] = Base64ImageHelper::normalizeBase64String($request->input('image_base64'));
+            }
+        } catch (InvalidArgumentException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validasi gambar Base64 gagal',
+                'errors'  => ['image_base64' => [$e->getMessage()]],
+            ], 422);
+        }
+
+        $product = Product::create($data);
         $product->load('category');
 
         return response()->json([
@@ -61,7 +80,6 @@ class ProductApiController extends Controller
 
     /**
      * GET /api/products/{id}
-     * Mengambil detail 1 produk berdasarkan primary key (id_product).
      */
     public function show($id): JsonResponse
     {
@@ -84,7 +102,6 @@ class ProductApiController extends Controller
 
     /**
      * PUT / PATCH /api/products/{id}
-     * Memperbarui data produk berdasarkan primary key (id_product).
      */
     public function update(Request $request, $id): JsonResponse
     {
@@ -104,6 +121,8 @@ class ProductApiController extends Controller
             'price_product' => 'sometimes|required|integer|min:0',
             'desc_product'  => 'sometimes|required|string',
             'id_category'   => 'sometimes|required|exists:category_product,id_category',
+            'image'         => 'nullable|image|mimes:jpeg,jpg,png,webp,gif|max:2048',
+            'image_base64'  => 'nullable|string',
         ]);
 
         if ($validator->fails()) {
@@ -114,7 +133,24 @@ class ProductApiController extends Controller
             ], 422);
         }
 
-        $product->update($validator->validated());
+        $data = $validator->validated();
+        unset($data['image']);
+
+        try {
+            if ($request->hasFile('image')) {
+                $data['image_base64'] = Base64ImageHelper::encodeUploadedFile($request->file('image'));
+            } elseif ($request->has('image_base64')) {
+                $data['image_base64'] = Base64ImageHelper::normalizeBase64String($request->input('image_base64'));
+            }
+        } catch (InvalidArgumentException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validasi gambar Base64 gagal',
+                'errors'  => ['image_base64' => [$e->getMessage()]],
+            ], 422);
+        }
+
+        $product->update($data);
         $product->load('category');
 
         return response()->json([
@@ -126,7 +162,6 @@ class ProductApiController extends Controller
 
     /**
      * DELETE /api/products/{id}
-     * Menghapus data produk berdasarkan primary key (id_product).
      */
     public function destroy($id): JsonResponse
     {

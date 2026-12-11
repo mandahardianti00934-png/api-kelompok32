@@ -3,13 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Models\ForensicCase;
+use App\Models\Product;
 use Illuminate\Http\Request;
 
 class CategoryController extends Controller
 {
     public function index()
     {
-        $categories = Category::orderBy('id_category', 'desc')->paginate(5);
+        $categories = Category::withCount(['products', 'forensicCases'])
+            ->orderBy('id_category', 'desc')
+            ->paginate(10);
 
         return view('pages.category.index', compact('categories'));
     }
@@ -38,7 +42,9 @@ class CategoryController extends Controller
 
     public function show($id)
     {
-        $category = Category::findOrFail($id);
+        $category = Category::with(['products', 'forensicCases'])
+            ->withCount(['products', 'forensicCases'])
+            ->findOrFail($id);
 
         return view('pages.category.show', compact('category'));
     }
@@ -71,6 +77,11 @@ class CategoryController extends Controller
     public function destroy($id)
     {
         $category = Category::findOrFail($id);
+
+        if (Product::where('id_category', $id)->exists() || ForensicCase::where('id_category', $id)->exists()) {
+            return redirect('/category')->with('error', 'Kategori "' . $category->category_name . '" tidak dapat dihapus karena masih digunakan oleh produk atau kasus forensik.');
+        }
+
         $category->delete();
 
         return redirect('/category')->with('success', 'Data Kategori Berhasil Dihapus');

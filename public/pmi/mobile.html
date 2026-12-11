@@ -1,0 +1,1904 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="PMI AR Probe">
+    <meta name="theme-color" content="#0A0E17">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>PMI Forensic Clock AR — Tactical Mobile Probe</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <script src="https://unpkg.com/mqtt@5.3.5/dist/mqtt.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        tactical: {
+                            base: '#0A0E17',
+                            card: '#0D131F',
+                            surface: '#111827',
+                            border: '#1E293B',
+                            hover: '#334155'
+                        },
+                        signal: '#3B82F6',
+                        clinical: '#10B981',
+                        caution: '#F59E0B',
+                        seal: '#EF4444',
+                    },
+                    fontFamily: {
+                        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+                        sans: ['"Inter"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap');
+
+        * {
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            height: 100%;
+            height: 100dvh;
+            background-color: #05080E;
+            font-family: 'Inter', sans-serif;
+            color: #CBD5E1;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+        }
+
+        /* Tactical Millimeter Grid */
+        .bg-grid-reticle {
+            background-color: #070B13;
+            background-image: 
+                linear-gradient(to right, rgba(30, 41, 59, 0.4) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(30, 41, 59, 0.4) 1px, transparent 1px),
+                linear-gradient(to right, rgba(30, 41, 59, 0.12) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(30, 41, 59, 0.12) 1px, transparent 1px);
+            background-size: 40px 40px, 40px 40px, 10px 10px, 10px 10px;
+        }
+
+        @keyframes scan-laser {
+            0% { top: 4%; opacity: 0.2; }
+            50% { opacity: 0.9; }
+            100% { top: 96%; opacity: 0.2; }
+        }
+        .anim-laser { animation: scan-laser 3s ease-in-out infinite; }
+
+        @keyframes pulse-ring {
+            0% { transform: scale(0.9); opacity: 1; }
+            100% { transform: scale(1.4); opacity: 0; }
+        }
+        .pulse-active {
+            position: relative;
+        }
+        .pulse-active::after {
+            content: '';
+            position: absolute; inset: -2px;
+            border-radius: inherit;
+            border: 2px solid #3B82F6;
+            animation: pulse-ring 1.4s ease-out infinite;
+            pointer-events: none;
+        }
+
+        .corner-tick-mobile::before {
+            content: '';
+            position: absolute; top: 0; left: 0;
+            width: 8px; height: 8px;
+            border-top: 2px solid #3B82F6;
+            border-left: 2px solid #3B82F6;
+            pointer-events: none;
+        }
+        .corner-tick-mobile::after {
+            content: '';
+            position: absolute; bottom: 0; right: 0;
+            width: 8px; height: 8px;
+            border-bottom: 2px solid #3B82F6;
+            border-right: 2px solid #3B82F6;
+            pointer-events: none;
+        }
+
+        /* Safe area support for iOS Notch and Android gesture bar */
+        .safe-top {
+            padding-top: max(8px, env(safe-area-inset-top, 0px));
+        }
+        .safe-bottom {
+            padding-bottom: max(10px, env(safe-area-inset-bottom, 0px));
+        }
+
+        /* Fluid custom scrollbar for small screens */
+        .custom-scroll::-webkit-scrollbar { width: 3px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #1E293B; border-radius: 2px; }
+    </style>
+</head>
+<body class="bg-black text-slate-300 flex justify-center items-center h-full w-full font-sans antialiased">
+
+    <!-- ═════════════════════════════════════════════════════════════════
+         RESPONSIVE FLUID TACTICAL CONTAINER (ADAPTS TO ALL SCREEN SIZES)
+    ══════════════════════════════════════════════════════════════════ -->
+    <div class="w-full h-full max-w-full md:max-w-[430px] md:h-[94vh] md:max-h-[890px] bg-tactical-base relative flex flex-col md:rounded-xl border-0 md:border border-tactical-border shadow-2xl overflow-hidden">
+        
+        <!-- ═════════════════════════════════════════════════════════════
+             SCREEN 1: NATIVE APP MAIN MENU (BERANDA APLIKASI FORENSIK)
+        ══════════════════════════════════════════════════════════════ -->
+        <div id="screen-main-menu" class="w-full h-full flex flex-col justify-between overflow-y-auto custom-scroll p-3.5 sm:p-5 relative bg-gradient-to-b from-[#0A0E17] via-[#070B13] to-[#04060A]">
+            
+            <!-- Simulated Native OS Status Bar -->
+            <div class="w-full flex justify-between items-center text-[11px] font-mono text-slate-400 pb-2 border-b border-slate-800/80 safe-top shrink-0">
+                <span id="app-clock" class="font-bold text-white tracking-wider">14:00</span>
+                <div class="flex items-center gap-2">
+                    <span class="text-[8px] font-mono font-bold px-1.5 py-0.5 bg-blue-500/20 text-cyan-400 rounded border border-blue-500/30">AR PROBE V4.8</span>
+                    <svg class="w-3.5 h-3.5 text-slate-400" fill="currentColor" viewBox="0 0 20 20"><path d="M2 11a1 1 0 011-1h2a1 1 0 011 1v5a1 1 0 01-1 1H3a1 1 0 01-1-1v-5zm6-4a1 1 0 011-1h2a1 1 0 011 1v9a1 1 0 01-1 1H9a1 1 0 01-1-1V7zm6-3a1 1 0 011-1h2a1 1 0 011 1v12a1 1 0 01-1 1h-2a1 1 0 01-1-1V4z"/></svg>
+                    <svg class="w-3.5 h-3.5 text-clinical" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9 0 2.12.74 4.07 1.97 5.61L4.35 18.25c-.39.39-.39 1.02 0 1.41.39.39 1.02.39 1.41 0l.64-.64C7.93 20.26 9.88 21 12 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm0 16c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg>
+                    <span class="text-[10px] font-bold text-white">98%</span>
+                </div>
+            </div>
+
+            <!-- Top Brand & 3 Institutional Logos in 1 centered row -->
+            <div class="mt-3 flex flex-col items-center text-center shrink-0">
+                <!-- 3 Logos Row (High-Contrast White Plate) -->
+                <div class="w-full bg-white rounded-xl px-3 py-2.5 shadow-lg border border-slate-200/60 flex items-center justify-center gap-3 flex-nowrap overflow-hidden">
+                    <img src="assets/logo-telkom-university.png" alt="Telkom University" class="h-8 max-w-[80px] w-auto object-contain shrink-0">
+                    <div class="h-6 w-px bg-slate-200 shrink-0"></div>
+                    <img src="assets/logo-fakultas-kedokteran.png" alt="Fakultas Kedokteran" class="h-6 max-w-[125px] w-auto object-contain shrink-0">
+                    <div class="h-6 w-px bg-slate-200 shrink-0"></div>
+                    <img src="assets/logo-team-autopsy.png" alt="Tim A.U.T.O.P.S.Y." class="h-7 max-w-[36px] w-auto object-contain shrink-0">
+                </div>
+
+                <!-- App Title & Identity -->
+                <div class="mt-3.5">
+                    <div class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-[10px] font-mono tracking-wider mb-1">
+                        <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
+                        <span>FK TELKOM UNIVERSITY × TIM A.U.T.O.P.S.Y.</span>
+                    </div>
+                    <h1 class="text-xl sm:text-2xl font-black font-mono tracking-wider text-white">PMI FORENSIC CLOCK</h1>
+                    <p class="text-[11px] text-slate-400 font-mono">Mobile AR Field Unit // Hardcore Deduction</p>
+                </div>
+            </div>
+
+            <!-- Live Link Status & Room Key Card -->
+            <div class="mt-3.5 p-3 rounded-xl bg-tactical-card border border-tactical-border shadow-lg flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div id="menu-sync-dot" class="w-3 h-3 rounded-full bg-caution anim-pulse shrink-0"></div>
+                    <div class="text-left min-w-0">
+                        <div class="text-[8.5px] font-mono uppercase tracking-widest text-slate-400">KONEKSI WORKSTATION:</div>
+                        <div id="menu-sync-status" class="text-xs font-mono font-bold text-caution truncate">STANDBY // BELUM TERHUBUNG</div>
+                    </div>
+                </div>
+                <button onclick="bukaModalKoneksi()" class="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-400 text-[10px] font-mono font-bold tracking-wider transition active:scale-95 shrink-0 cursor-pointer">
+                    PAIR ROOM
+                </button>
+            </div>
+
+            <!-- Active Case File Indicator Pill -->
+            <div class="mt-2 p-2.5 rounded-xl bg-tactical-base border border-tactical-border/70 flex items-center justify-between text-left shrink-0">
+                <div class="truncate mr-2">
+                    <span class="text-[8.5px] font-mono text-slate-500 uppercase tracking-widest block">KASUS AKTIF:</span>
+                    <span id="menu-active-case-label" class="text-[11px] font-mono font-bold text-white truncate block">[CS-01] BATHROOM AC // 20°C</span>
+                </div>
+                <button onclick="bukaModalKasus()" class="px-2.5 py-1 rounded bg-signal/15 hover:bg-signal/25 border border-signal/40 text-signal text-[10px] font-mono font-bold shrink-0 transition active:scale-95 cursor-pointer">
+                    GANTI KASUS
+                </button>
+            </div>
+
+            <!-- Native App Menu Cards Grid -->
+            <div class="mt-3.5 grid grid-cols-1 gap-2.5 flex-1">
+                
+                <!-- Primary Action: Launch AR Probe -->
+                <button onclick="navigasiKeScreen('probe')" class="w-full p-4 rounded-xl bg-gradient-to-r from-blue-700 via-blue-600 to-cyan-600 hover:from-blue-600 hover:to-cyan-500 text-white shadow-xl shadow-blue-900/40 border border-cyan-400/30 flex items-center justify-between transition-all duration-200 active:scale-[0.98] cursor-pointer group">
+                    <div class="flex items-center gap-3.5 text-left">
+                        <div class="w-11 h-11 rounded-lg bg-black/30 border border-white/20 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                            <svg class="w-6 h-6 text-cyan-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path stroke-linecap="round" d="M12 3v3m0 12v3M3 12h3m12 0h3"/></svg>
+                        </div>
+                        <div>
+                            <span class="text-[10px] font-mono font-black tracking-wider text-cyan-200 block uppercase">INSTRUMEN FISIK</span>
+                            <span class="text-sm sm:text-base font-bold text-white block">BUKA AR PROBE & RETICLE</span>
+                            <span class="text-[10px] text-white/70 block">Termometer Rektal • Lebam • Kepala • Abdomen</span>
+                        </div>
+                    </div>
+                    <div class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center shrink-0 group-hover:translate-x-1 transition-transform">
+                        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                    </div>
+                </button>
+
+                <!-- 4 Action Tiles Grid (2x2) -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    
+                    <!-- Tile 1: Case Files -->
+                    <button onclick="bukaModalKasus()" class="p-3 rounded-xl bg-tactical-card hover:bg-slate-800 border border-tactical-border hover:border-slate-600 text-left transition active:scale-95 cursor-pointer flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-2">
+                            <div class="w-8 h-8 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-center">
+                                <svg class="w-4 h-4 text-caution" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+                            </div>
+                            <span class="text-[9px] font-mono text-slate-400">7 KASUS</span>
+                        </div>
+                        <div>
+                            <span class="text-xs font-bold text-white block">Berkas Kasus</span>
+                            <span class="text-[9px] text-slate-400 block mt-0.5">Pilih skenario TKP</span>
+                        </div>
+                    </button>
+
+                    <!-- Tile 2: Field Protocols / Guide -->
+                    <button onclick="bukaModalPanduan()" class="p-3 rounded-xl bg-tactical-card hover:bg-slate-800 border border-tactical-border hover:border-slate-600 text-left transition active:scale-95 cursor-pointer flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-2">
+                            <div class="w-8 h-8 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-center">
+                                <svg class="w-4 h-4 text-clinical" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            </div>
+                            <span class="text-[9px] font-mono text-slate-400">HARDCORE</span>
+                        </div>
+                        <div>
+                            <span class="text-xs font-bold text-white block">Panduan Probe</span>
+                            <span class="text-[9px] text-slate-400 block mt-0.5">Cara uji fisik TKP</span>
+                        </div>
+                    </button>
+
+                    <!-- Tile 3: Pairing Room Modal -->
+                    <button onclick="bukaModalKoneksi()" class="p-3 rounded-xl bg-tactical-card hover:bg-slate-800 border border-tactical-border hover:border-slate-600 text-left transition active:scale-95 cursor-pointer flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-2">
+                            <div class="w-8 h-8 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-center">
+                                <svg class="w-4 h-4 text-signal" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                            </div>
+                            <span class="text-[9px] font-mono text-slate-400">WEBRTC</span>
+                        </div>
+                        <div>
+                            <span class="text-xs font-bold text-white block">Pairing Laptop</span>
+                            <span class="text-[9px] text-slate-400 block mt-0.5">Koneksi Room Key</span>
+                        </div>
+                    </button>
+
+                    <!-- Tile 4: About & Team -->
+                    <button onclick="bukaModalTentang()" class="p-3 rounded-xl bg-tactical-card hover:bg-slate-800 border border-tactical-border hover:border-slate-600 text-left transition active:scale-95 cursor-pointer flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-2">
+                            <div class="w-8 h-8 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-center">
+                                <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            </div>
+                            <span class="text-[9px] font-mono text-slate-400">KREDIT</span>
+                        </div>
+                        <div>
+                            <span class="text-xs font-bold text-white block">Tentang Tim</span>
+                            <span class="text-[9px] text-slate-400 block mt-0.5">FK Tel-U × A.U.T.O.P.S.Y.</span>
+                        </div>
+                    </button>
+                </div>
+
+            </div>
+
+            <!-- Footer Accreditation & Info -->
+            <div class="mt-3 pt-2.5 border-t border-slate-800/80 text-center safe-bottom shrink-0">
+                <p class="text-[9px] font-mono text-slate-500">
+                    PMI FORENSIC CLOCK AR • PROBE UNIT V4.8.2<br>
+                    FAKULTAS KEDOKTERAN TELKOM UNIVERSITY
+                </p>
+            </div>
+
+        </div>
+
+        <!-- ═════════════════════════════════════════════════════════════
+             SCREEN 2: OPTICAL AR PROBE SCANNER (VIEWPORT & RETICLE)
+        ══════════════════════════════════════════════════════════════ -->
+        <div id="screen-probe" class="w-full h-full flex flex-col hidden relative">
+            
+            <!-- ═════════════════════════════════════════════════════════════
+                 TOP STATUS STRIP & HARDWARE BAR (SAFE AREA INSET TOP)
+            ══════════════════════════════════════════════════════════════ -->
+            <header class="w-full z-30 px-3 py-2 bg-tactical-card/95 border-b border-tactical-border backdrop-blur flex flex-col gap-1.5 shrink-0 safe-top">
+                <div class="flex justify-between items-center text-[10px] font-mono">
+                    <div class="flex items-center gap-1.5 sm:gap-2">
+                        <button onclick="navigasiKeScreen('menu')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-400 font-mono font-bold text-[9px] flex items-center gap-1 cursor-pointer transition active:scale-95" title="Kembali ke Menu Utama">
+                            <span>← MENU</span>
+                        </button>
+                        <img src="assets/logo-team-autopsy.png" alt="Autopsy" class="w-4 h-4 object-contain">
+                        <span class="font-black text-white tracking-widest uppercase text-[9px] sm:text-[10px]">PROBE</span>
+                        <span class="text-slate-600">|</span>
+                        <span class="text-signal font-bold truncate max-w-[100px] sm:max-w-none text-[9px] sm:text-[10px]" id="hud-room">ROOM: ------</span>
+                    </div>
+
+                    <div class="flex items-center gap-1.5">
+                        <!-- Real Camera Feed Toggle -->
+                        <button onclick="toggleKamera()" id="btn-cam" class="bg-tactical-base hover:bg-slate-800 text-slate-300 border border-tactical-border px-2 py-0.5 rounded font-mono font-bold transition flex items-center gap-1 cursor-pointer text-[9px] sm:text-[10px]">
+                            <span class="w-1.5 h-1.5 rounded-full bg-slate-500" id="cam-dot"></span>
+                            <span id="cam-label">CAM: OFF</span>
+                        </button>
+
+                        <!-- Connection & Pairing Badge -->
+                        <button onclick="bukaModalKoneksi()" id="badge-sync" class="bg-tactical-base hover:bg-slate-800 text-caution border border-caution/40 px-2 py-0.5 rounded font-mono font-bold transition flex items-center gap-1 cursor-pointer text-[9px] sm:text-[10px]">
+                            <span class="w-1.5 h-1.5 rounded-full bg-caution anim-pulse" id="dot-sync"></span>
+                            <span id="teks-sync">WAITING</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Case Selection Bar (Synchronized with Laptop) -->
+                <div class="flex items-center gap-2">
+                    <span class="text-[9px] font-mono uppercase text-slate-400 font-bold shrink-0">CASE:</span>
+                    <select id="mobile-kasus" onchange="ubahKasusMobile()" class="w-full bg-tactical-base border border-tactical-border text-slate-200 text-[10px] sm:text-[11px] font-mono font-semibold px-2 py-1 rounded focus:outline-none focus:border-signal cursor-pointer">
+                        <option value="1">[CS-01] BATHROOM AC // 20°C</option>
+                        <option value="2">[CS-02] WAREHOUSE HEAT // 33°C</option>
+                        <option value="3">[CS-03] OPEN ORCHARD // 24°C</option>
+                        <option value="4">[CS-04] FRESHWATER SUBMERSION // 22°C</option>
+                        <option value="5">[CS-05] SALTWATER SUBMERSION // 26°C</option>
+                        <option value="6">[CS-06] MECHANICAL ASPHYXIA // 18°C</option>
+                        <option value="7">[CS-07] METHANOL TOXICITY // 24°C</option>
+                    </select>
+                </div>
+            </header>
+
+        <!-- Unpaired Room Warning Banner -->
+        <div id="banner-no-room" class="hidden bg-caution/15 border-b border-caution/40 px-3 py-1 text-[10px] font-mono flex items-center justify-between z-30 shrink-0">
+            <span class="text-caution font-bold">UNPAIRED: ENTER LAPTOP ROOM KEY</span>
+            <button onclick="bukaModalKoneksi()" class="bg-caution text-slate-950 px-2 py-0.5 rounded font-black text-[9px] uppercase tracking-wider cursor-pointer">
+                PAIR NOW
+            </button>
+        </div>
+
+        <!-- Inline Camera HTTP / Permission Notice -->
+        <div id="cam-notice-banner" class="hidden bg-slate-950 border-b border-amber-500/40 px-3 py-1.5 text-[10px] font-mono text-slate-200 flex items-center justify-between gap-2 z-30 shrink-0">
+            <div class="min-w-0 leading-snug">
+                <span id="cam-notice-text" class="text-amber-300 font-semibold block truncate">Kamera fisik butuh HTTPS. Mode Simulasi Optik aktif.</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <a id="cam-https-link" href="https://chocopie21.github.io/pmi-forensic-clock-ar/mobile.html" target="_blank" rel="noopener" class="hidden px-2 py-0.5 rounded bg-signal text-white font-bold text-[9px] uppercase tracking-wider">HTTPS ↗</a>
+                <button type="button" onclick="tutupCamNotice()" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] cursor-pointer" aria-label="Tutup pemberitahuan kamera">✕</button>
+            </div>
+        </div>
+
+        <!-- ═════════════════════════════════════════════════════════════
+             MAIN OPTICAL RETICLE & VIEWPORT (AUTO FLEX-1, ZERO OVERFLOW)
+        ══════════════════════════════════════════════════════════════ -->
+        <main class="flex-1 min-h-0 bg-grid-reticle relative flex flex-col justify-center items-center p-2 sm:p-3 overflow-hidden" id="viewport-container">
+            
+            <!-- Optional Real Camera Stream Background -->
+            <video id="camera-stream" autoplay playsinline muted class="absolute inset-0 w-full h-full object-cover z-0 hidden opacity-45 pointer-events-none"></video>
+
+            <!-- Simulated Optical AR Feed Fallback (for HTTP / No-Hardware Contexts) -->
+            <div id="camera-sim-feed" class="hidden absolute inset-0 z-0 pointer-events-none overflow-hidden">
+                <div class="w-full h-full opacity-35" style="background: radial-gradient(circle at 50% 45%, rgba(16, 185, 129, 0.22), rgba(5, 8, 14, 0.92) 72%), repeating-linear-gradient(0deg, rgba(59, 130, 246, 0.08) 0px, rgba(59, 130, 246, 0.08) 1px, transparent 1px, transparent 18px);"></div>
+                <div class="absolute top-2 left-3 text-[8px] font-mono text-amber-400/85 tracking-widest uppercase">OPTICAL SIM // IR OVERLAY ACTIVE</div>
+            </div>
+
+            <!-- Precision Laser Scanline -->
+            <div class="absolute left-0 w-full h-0.5 bg-signal/70 shadow-[0_0_12px_#3B82F6] anim-laser z-10 pointer-events-none"></div>
+
+            <!-- Optical Reticle Frame (Fluid Auto-Height) -->
+            <div id="reticle-box" class="w-full max-w-[360px] h-full flex-1 min-h-0 border border-tactical-border/80 bg-tactical-card/90 backdrop-blur-[2px] rounded relative z-10 flex flex-col justify-between p-2.5 sm:p-3 transition-all corner-tick-mobile shadow-xl">
+                
+                <!-- Viewport Top Telemetry Bar -->
+                <div class="flex justify-between items-center text-[9px] font-mono text-slate-400 border-b border-tactical-border/60 pb-1 shrink-0">
+                    <span id="reticle-mode-label" class="text-signal font-bold truncate max-w-[210px] sm:max-w-none">[PROBE: RECTAL CORE THERMAL // PLV-04]</span>
+                    <span id="reticle-optic-spec" class="shrink-0">FOV 78° // f/1.8</span>
+                </div>
+
+                <!-- DYNAMIC CLINICAL PROBE CANVAS / VIEWPORT (SCROLLABLE ON SHORT SCREENS) -->
+                <div id="probe-viewport" class="flex-1 min-h-0 flex flex-col justify-center items-center text-center my-1 sm:my-2 relative overflow-y-auto custom-scroll w-full">
+                    
+                    <!-- IDLE STANDBY VIEW -->
+                    <div id="view-idle" class="hidden flex-col items-center p-2">
+                        <div class="w-10 h-10 sm:w-12 sm:h-12 rounded border border-tactical-border bg-tactical-base flex items-center justify-center font-mono font-bold text-signal text-xs mb-2">
+                            SCAN
+                        </div>
+                        <p class="text-xs font-mono font-bold text-slate-200 uppercase tracking-widest">ACTIVE PROBE REQUIRED</p>
+                        <p class="text-[10px] sm:text-[11px] font-sans text-slate-400 mt-1 max-w-[240px] leading-relaxed">
+                            Pilih salah satu mode probe di bawah untuk memulai inspeksi forensik pada board fisik.
+                        </p>
+                    </div>
+
+                    <!-- ═════════════════════════════════════════════════
+                         PROBE 1: PELVIS / CORE THERMAL
+                    ══════════════════════════════════════════════════ -->
+                    <div id="view-PELVIS" class="w-full flex flex-col items-center justify-center py-1">
+                        <div class="w-full bg-tactical-base p-2 sm:p-3 rounded border border-tactical-border mb-2 sm:mb-3 font-mono text-left">
+                            <div class="flex justify-between items-center text-[9px] text-slate-400 border-b border-tactical-border pb-1 mb-1.5 sm:mb-2">
+                                <span>INSTRUMENT: DIGITAL PROBE [PLV-04]</span>
+                                <span class="text-clinical font-bold" id="pelvis-sensor-status">READY</span>
+                            </div>
+
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <span class="text-[8px] sm:text-[9px] text-slate-400 uppercase tracking-widest block">DEEP TISSUE TEMP</span>
+                                    <div id="pelvis-lcd-temp" class="text-2xl sm:text-3xl font-mono font-black text-slate-500 tracking-wider">
+                                        --.- °C
+                                    </div>
+                                </div>
+                                <div class="text-right text-[9px] sm:text-[10px] text-slate-400">
+                                    <div>DEPTH: <span id="pelvis-depth-label" class="font-bold text-white">0.0 CM</span></div>
+                                    <div>SCALE: <span class="text-signal font-bold">CELSIUS</span></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Progress Bar during Hold / Scan -->
+                        <div class="w-full bg-slate-900 h-2 sm:h-2.5 rounded overflow-hidden border border-tactical-border mb-2 sm:mb-3">
+                            <div id="pelvis-progress-bar" class="h-full bg-signal transition-all duration-75 w-0"></div>
+                        </div>
+
+                        <!-- Single-Click or Hold Button -->
+                        <button onclick="triggerPelvisProbe()" id="btn-probe-pelvis" class="w-full py-2.5 sm:py-3 px-3 rounded bg-signal hover:bg-blue-600 text-white font-mono font-black text-[11px] sm:text-xs uppercase tracking-widest active:scale-[0.98] transition shadow-lg shadow-signal/30 cursor-pointer flex items-center justify-center gap-1.5">
+                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                            <span id="btn-probe-pelvis-text" class="truncate">PROBE TISSUE (CLICK OR HOLD 2.5s)</span>
+                        </button>
+
+                        <p id="pelvis-instruction" class="text-[9px] sm:text-[10px] font-mono text-slate-400 mt-1.5 sm:mt-2 text-center leading-relaxed">
+                            Klik atau tahan tombol di atas untuk memulai penetrasi sensor suhu rektal.
+                        </p>
+                    </div>
+
+                    <!-- ═════════════════════════════════════════════════
+                         PROBE 2: THORAX / BLANCH TEST
+                    ══════════════════════════════════════════════════ -->
+                    <div id="view-DADA" class="hidden w-full flex flex-col items-center justify-center py-1">
+                        <div class="text-[9px] font-mono text-slate-400 uppercase tracking-widest mb-1">
+                            DERMAL CUTANEOUS SURFACE // CONTACT TARGET
+                        </div>
+
+                        <!-- Fluid Scalable Touch Contact Zone -->
+                        <div onclick="triggerBlanchTest()" id="blanch-touch-target" class="w-28 h-28 sm:w-36 sm:h-36 rounded-full border-2 border-slate-700 relative flex items-center justify-center cursor-pointer transition-colors duration-500 overflow-hidden active:scale-95 shadow-inner my-1">
+                            <!-- Simulated Livor Mortis Dermal Patch -->
+                            <div id="livor-patch" class="w-20 h-20 sm:w-28 sm:h-28 rounded-full transition-all duration-700 flex items-center justify-center relative">
+                                <span class="text-[9px] sm:text-[10px] font-mono font-black tracking-widest opacity-80" id="livor-center-text">
+                                    TOUCH TARGET
+                                </span>
+                            </div>
+
+                            <!-- Responsive SVG Ring (viewBox 0 0 100 100 auto-scales anywhere) -->
+                            <svg class="absolute inset-0 w-full h-full pointer-events-none -rotate-90" viewBox="0 0 100 100">
+                                <circle cx="50" cy="50" r="44" stroke="currentColor" stroke-width="5" fill="none" class="text-slate-800"/>
+                                <circle id="blanch-progress-ring" cx="50" cy="50" r="44" stroke="currentColor" stroke-width="5" fill="none" stroke-dasharray="276" stroke-dashoffset="276" class="text-clinical transition-all duration-75"/>
+                            </svg>
+                        </div>
+
+                        <button onclick="triggerBlanchTest()" id="btn-blanch-action" class="w-full mt-2 py-2 sm:py-2.5 px-2 rounded bg-signal/20 hover:bg-signal/30 border border-signal text-signal font-mono font-bold text-[10px] sm:text-xs uppercase tracking-wider transition cursor-pointer flex items-center justify-center gap-1.5 active:scale-[0.98]">
+                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 4v16m8-8H4"/></svg>
+                            <span id="btn-blanch-text" class="truncate">EXECUTE 3.0s BLANCHING TEST</span>
+                        </button>
+
+                        <p id="blanch-instruction" class="text-[9px] sm:text-[10px] font-mono text-slate-400 mt-1.5 text-center leading-relaxed">
+                            Klik target lingkaran atau tombol di atas untuk uji tekan digital (Blanching).
+                        </p>
+                    </div>
+
+                    <!-- ═════════════════════════════════════════════════
+                         PROBE 3: CRANIUM & CERVICAL OPTICAL INSPECT
+                    ══════════════════════════════════════════════════ -->
+                    <div id="view-KEPALA" class="hidden w-full flex flex-col items-center justify-center py-1">
+                        <!-- Fluid Optical Viewport Window -->
+                        <div id="cranium-canvas-box" class="w-full h-28 sm:h-36 max-h-[160px] rounded bg-slate-950 border border-tactical-border relative overflow-hidden flex items-center justify-center transition-all">
+                            <!-- Visual Specimen Graphic -->
+                            <div id="cranium-specimen" class="w-full h-full flex flex-col items-center justify-center p-2 text-center transition-all">
+                                <!-- Dynamic Graphic rendered by JS -->
+                            </div>
+                            
+                            <!-- Lens Overlay Markers -->
+                            <div class="absolute top-1 left-2 text-[8px] font-mono text-slate-500" id="optic-zoom-label">ZOOM: 1.0X</div>
+                            <div class="absolute top-1 right-2 text-[8px] font-mono text-slate-500" id="optic-uv-label">SPECTRUM: VISIBLE</div>
+                        </div>
+
+                        <!-- Optical Controls -->
+                        <div class="w-full grid grid-cols-2 gap-1.5 sm:gap-2 mt-1.5 sm:mt-2 font-mono text-[9px] sm:text-[10px]">
+                            <button onclick="toggleCraniumZoom()" class="bg-tactical-base border border-tactical-border hover:border-slate-600 py-1 sm:py-1.5 rounded font-bold transition cursor-pointer active:scale-95">
+                                ZOOM [<span id="btn-zoom-val" class="text-signal">1.0X</span>]
+                            </button>
+                            <button onclick="toggleCraniumUV()" class="bg-tactical-base border border-tactical-border hover:border-slate-600 py-1 sm:py-1.5 rounded font-bold transition cursor-pointer active:scale-95">
+                                LIGHT [<span id="btn-uv-val" class="text-signal">WHITE</span>]
+                            </button>
+                        </div>
+
+                        <!-- Confirm Log Button -->
+                        <button onclick="logCraniumInspect()" id="btn-log-cranium" class="w-full mt-2 py-2 sm:py-2.5 rounded bg-signal hover:bg-blue-600 text-white font-mono font-bold text-[10px] sm:text-xs uppercase tracking-wider transition cursor-pointer shadow-md shadow-signal/30 active:scale-[0.98] flex items-center justify-center gap-1.5">
+                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>
+                            <span id="btn-log-cranium-text" class="truncate">LOG CRANIAL OBSERVATION</span>
+                        </button>
+                    </div>
+
+                    <!-- ═════════════════════════════════════════════════
+                         PROBE 4: ABDOMINAL CAECUM INSPECT
+                    ══════════════════════════════════════════════════ -->
+                    <div id="view-ABDOMEN" class="hidden w-full flex flex-col items-center justify-center py-1">
+                        <!-- Fluid Abdomen Viewport Window -->
+                        <div id="abdomen-canvas-box" class="w-full h-28 sm:h-36 max-h-[160px] rounded bg-slate-950 border border-tactical-border relative overflow-hidden flex items-center justify-center transition-all">
+                            <!-- Visual Specimen Graphic -->
+                            <div id="abdomen-specimen" class="w-full h-full flex flex-col items-center justify-center p-2 text-center transition-all">
+                                <!-- Dynamic Graphic rendered by JS -->
+                            </div>
+
+                            <div class="absolute top-1 left-2 text-[8px] font-mono text-slate-500">CAECUM QUADRANT</div>
+                            <div class="absolute top-1 right-2 text-[8px] font-mono text-slate-500" id="abdomen-filter-label">STANDARD</div>
+                        </div>
+
+                        <!-- Abdomen Filter Controls -->
+                        <div class="w-full grid grid-cols-2 gap-1.5 sm:gap-2 mt-1.5 sm:mt-2 font-mono text-[9px] sm:text-[10px]">
+                            <button onclick="toggleAbdomenEnhance()" class="bg-tactical-base border border-tactical-border hover:border-slate-600 py-1 sm:py-1.5 rounded font-bold transition cursor-pointer active:scale-95">
+                                CONTRAST [<span id="btn-abd-contrast" class="text-signal">NORM</span>]
+                            </button>
+                            <button onclick="palpasiAbdomen()" class="bg-tactical-base border border-tactical-border hover:border-slate-600 py-1 sm:py-1.5 rounded font-bold transition cursor-pointer active:scale-95">
+                                PALPATION
+                            </button>
+                        </div>
+
+                        <!-- Confirm Log Button -->
+                        <button onclick="logAbdomenInspect()" id="btn-log-abdomen" class="w-full mt-2 py-2 sm:py-2.5 rounded bg-signal hover:bg-blue-600 text-white font-mono font-bold text-[10px] sm:text-xs uppercase tracking-wider transition cursor-pointer shadow-md shadow-signal/30 active:scale-[0.98] flex items-center justify-center gap-1.5">
+                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>
+                            <span id="btn-log-abdomen-text" class="truncate">LOG ABDOMINAL OBSERVATION</span>
+                        </button>
+                    </div>
+
+                </div>
+
+                <!-- Viewport Bottom Status Bar -->
+                <div class="flex justify-between items-center text-[8.5px] sm:text-[9px] font-mono text-slate-400 border-t border-tactical-border/60 pt-1 shrink-0">
+                    <span id="hud-signal-bus" class="truncate max-w-[150px]">BUS: MULTI-CHANNEL</span>
+                    <span id="hud-status-action" class="truncate text-right">STATUS: STANDBY</span>
+                </div>
+            </div>
+        </main>
+
+        <!-- ═════════════════════════════════════════════════════════════
+             BOTTOM 4-SLOT ACTIVE PROBE SELECTOR (SAFE AREA INSET BOTTOM)
+        ══════════════════════════════════════════════════════════════ -->
+        <div class="w-full z-30 bg-tactical-card border-t border-tactical-border px-2.5 sm:px-3 pt-1.5 sm:pt-2 pb-2 sm:pb-3 flex flex-col gap-1 shrink-0 safe-bottom">
+            <div class="flex justify-between items-center text-[8.5px] sm:text-[9px] font-mono text-slate-400 uppercase tracking-widest px-1">
+                <span>ACTIVE PROBE SELECTOR:</span>
+                <span id="probe-active-indicator" class="text-signal font-bold">[PLV-04] ENGAGED</span>
+            </div>
+
+            <!-- 4 Precise Technical Buttons (Clickable, Normalized Keys) -->
+            <div class="grid grid-cols-4 gap-1 sm:gap-1.5 font-mono">
+                <button type="button" onclick="selectProbe('KEPALA')" id="btn-probe-KEPALA" class="probe-selector relative bg-tactical-base hover:bg-slate-800 border border-tactical-border py-1.5 sm:py-2 px-1 rounded text-center transition flex flex-col items-center cursor-pointer active:scale-95">
+                    <span class="text-[9px] sm:text-[10px] font-black text-white block">[CRN-01]</span>
+                    <span class="text-[7.5px] sm:text-[8px] text-slate-400 block tracking-tighter uppercase mt-0.5 truncate w-full">CRANIUM</span>
+                </button>
+
+                <button type="button" onclick="selectProbe('DADA')" id="btn-probe-DADA" class="probe-selector relative bg-tactical-base hover:bg-slate-800 border border-tactical-border py-1.5 sm:py-2 px-1 rounded text-center transition flex flex-col items-center cursor-pointer active:scale-95">
+                    <span class="text-[9px] sm:text-[10px] font-black text-white block">[THX-02]</span>
+                    <span class="text-[7.5px] sm:text-[8px] text-slate-400 block tracking-tighter uppercase mt-0.5 truncate w-full">BLANCH</span>
+                </button>
+
+                <button type="button" onclick="selectProbe('ABDOMEN')" id="btn-probe-ABDOMEN" class="probe-selector relative bg-tactical-base hover:bg-slate-800 border border-tactical-border py-1.5 sm:py-2 px-1 rounded text-center transition flex flex-col items-center cursor-pointer active:scale-95">
+                    <span class="text-[9px] sm:text-[10px] font-black text-white block">[ABD-03]</span>
+                    <span class="text-[7.5px] sm:text-[8px] text-slate-400 block tracking-tighter uppercase mt-0.5 truncate w-full">CAECUM</span>
+                </button>
+
+                <button type="button" onclick="selectProbe('PELVIS')" id="btn-probe-PELVIS" class="probe-selector relative bg-signal/15 border border-signal py-1.5 sm:py-2 px-1 rounded text-center transition flex flex-col items-center cursor-pointer active:scale-95 pulse-active">
+                    <span class="text-[9px] sm:text-[10px] font-black text-white block">[PLV-04]</span>
+                    <span class="text-[7.5px] sm:text-[8px] text-slate-400 block tracking-tighter uppercase mt-0.5 truncate w-full">THERMAL</span>
+                </button>
+            </div>
+        </div>
+
+        </div> <!-- End of screen-probe -->
+
+    </div> <!-- End of responsive fluid tactical container -->
+
+    <!-- ═════════════════════════════════════════════════════════════════
+         MODAL: PAIRING CONFIGURATION
+    ══════════════════════════════════════════════════════════════════ -->
+    <div id="modal-koneksi" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden" onclick="tutupModalKoneksi(event)">
+        <div class="tactical-box p-5 rounded max-w-xs w-full text-center border border-tactical-border shadow-2xl bg-tactical-card" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center border-b border-tactical-border pb-2 mb-3 font-mono text-xs">
+                <span class="font-bold text-white uppercase tracking-wider">HARDWARE LINK CONFIG</span>
+                <span class="text-[9px] text-slate-400">DIN-ISO</span>
+            </div>
+
+            <p class="text-xs text-slate-300 font-sans mb-3 text-left">
+                Masukkan kode ruangan yang ditampilkan pada workstation laptop (contoh: PMI-W4K2):
+            </p>
+
+            <input type="text" id="input-modal-room" maxlength="10" onkeyup="if(event.key==='Enter') simpanKoneksiModal()"
+                class="w-full bg-tactical-base border border-tactical-border text-white text-center text-lg font-mono font-black px-3 py-2.5 rounded tracking-widest uppercase focus:outline-none focus:border-signal mb-3"
+                placeholder="PMI-XXXX">
+
+            <div class="grid grid-cols-2 gap-2 font-mono text-xs">
+                <button onclick="tutupModalKoneksi()" class="bg-slate-800 hover:bg-slate-700 text-white font-bold py-2 rounded transition cursor-pointer">
+                    CANCEL
+                </button>
+                <button onclick="simpanKoneksiModal()" class="bg-signal hover:bg-blue-600 text-white font-bold py-2 rounded transition cursor-pointer">
+                    CONNECT
+                </button>
+            </div>
+
+            <button onclick="masukModeLokal()" class="mt-3 text-[10px] font-mono text-slate-400 hover:text-white underline block mx-auto cursor-pointer">
+                USE LOCAL TAB BROADCAST BUS
+            </button>
+        </div>
+    </div>
+
+    <!-- ═════════════════════════════════════════════════════════════════
+         MODAL: SELECT FORENSIC CASE FILE (7 KASUS KLINIS)
+    ══════════════════════════════════════════════════════════════════ -->
+    <div id="modal-kasus" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 hidden" onclick="tutupModalKasus(event)">
+        <div class="w-full max-w-sm max-h-[85vh] bg-tactical-card border border-tactical-border rounded-xl shadow-2xl flex flex-col overflow-hidden" onclick="event.stopPropagation()">
+            <div class="px-4 py-3 bg-tactical-base border-b border-tactical-border flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-caution anim-pulse"></span>
+                    <span class="font-mono font-bold text-xs uppercase text-white tracking-wider">BERKAS KASUS FORENSIK (1 - 7)</span>
+                </div>
+                <button onclick="tutupModalKasus()" class="text-slate-400 hover:text-white font-mono text-xs px-2 py-0.5 rounded bg-slate-800 transition cursor-pointer">✕</button>
+            </div>
+            
+            <div class="p-3 overflow-y-auto custom-scroll space-y-2 flex-1" id="daftar-kartu-kasus">
+                <!-- Injected via JavaScript -->
+            </div>
+            
+            <div class="p-2.5 bg-tactical-base border-t border-tactical-border text-center shrink-0">
+                <p class="text-[9px] font-mono text-slate-500">Pilih berkas untuk sinkronisasi otomatis dengan Dashboard Laptop.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═════════════════════════════════════════════════════════════════
+         MODAL: PANDUAN INVESTIGASI FORENSIK (HARDCORE DEDUCTION)
+    ══════════════════════════════════════════════════════════════════ -->
+    <div id="modal-panduan" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 hidden" onclick="tutupModalPanduan(event)">
+        <div class="w-full max-w-sm max-h-[85vh] bg-tactical-card border border-tactical-border rounded-xl shadow-2xl flex flex-col overflow-hidden" onclick="event.stopPropagation()">
+            <div class="px-4 py-3 bg-tactical-base border-b border-tactical-border flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-clinical"></span>
+                    <span class="font-mono font-bold text-xs uppercase text-white tracking-wider">PROTOKOL PEMERIKSAAN TKP</span>
+                </div>
+                <button onclick="tutupModalPanduan()" class="text-slate-400 hover:text-white font-mono text-xs px-2 py-0.5 rounded bg-slate-800 transition cursor-pointer">✕</button>
+            </div>
+            
+            <div class="p-3.5 overflow-y-auto custom-scroll space-y-2.5 flex-1 text-left text-xs font-sans">
+                <!-- Item 1 -->
+                <div class="p-2.5 rounded bg-tactical-base border border-tactical-border">
+                    <div class="flex items-center justify-between font-mono font-bold text-[10px] mb-1">
+                        <span class="px-1.5 py-0.5 rounded bg-signal/20 text-signal">[PLV-04] SUHU REKTAL</span>
+                        <span class="text-slate-500">CORE THERMAL</span>
+                    </div>
+                    <p class="text-slate-300 text-[11px] leading-relaxed">
+                        Klik atau tahan tombol <strong>PROBE TISSUE (2.5 detik)</strong>. Angka suhu inti hanya tampil di HP Anda. <strong>Dilarang bocorkan ke layar!</strong> Diktekan suhunya secara lisan ke operator laptop.
+                    </p>
+                </div>
+
+                <!-- Item 2 -->
+                <div class="p-2.5 rounded bg-tactical-base border border-tactical-border">
+                    <div class="flex items-center justify-between font-mono font-bold text-[10px] mb-1">
+                        <span class="px-1.5 py-0.5 rounded bg-caution/20 text-caution">[THX-02] UJI BLANCHING</span>
+                        <span class="text-slate-500">LIVOR MORTIS</span>
+                    </div>
+                    <p class="text-slate-300 text-[11px] leading-relaxed">
+                        Tekan & tahan jari pada lebam dada selama <strong>3 detik</strong>. Jika memudar lalu memerah kembali, lebam belum menetap (&lt; 8 jam). Jika warna tetap gelap pekat, lebam sudah menetap (&gt; 8 jam).
+                    </p>
+                </div>
+
+                <!-- Item 3 -->
+                <div class="p-2.5 rounded bg-tactical-base border border-tactical-border">
+                    <div class="flex items-center justify-between font-mono font-bold text-[10px] mb-1">
+                        <span class="px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-400">[CRN-01] CRANIUM</span>
+                        <span class="text-slate-500">MULUT & LEHER</span>
+                    </div>
+                    <p class="text-slate-300 text-[11px] leading-relaxed">
+                        Inspeksi rongga mulut dan leher. Temukan ada tidaknya busa putih halus (air tawar), busa kemerahan (air laut), jejas jerat V-shape (gantung diri), atau sianosis gelap (metanol).
+                    </p>
+                </div>
+
+                <!-- Item 4 -->
+                <div class="p-2.5 rounded bg-tactical-base border border-tactical-border">
+                    <div class="flex items-center justify-between font-mono font-bold text-[10px] mb-1">
+                        <span class="px-1.5 py-0.5 rounded bg-clinical/20 text-clinical">[ABD-03] CAECUM</span>
+                        <span class="text-slate-500">PEMBUSUKAN</span>
+                    </div>
+                    <p class="text-slate-300 text-[11px] leading-relaxed">
+                        Amati kuadran kanan bawah abdomen (sekum). Periksa tanda awal pembusukan: dinding rata normal, distensi gas awal, atau tampak <em>marbling</em> vena kehijauan nyata.
+                    </p>
+                </div>
+            </div>
+
+            <div class="p-3 bg-tactical-base border-t border-tactical-border text-center shrink-0">
+                <button onclick="tutupModalPanduan()" class="w-full py-2 rounded bg-signal hover:bg-blue-600 text-white font-mono font-bold text-xs uppercase tracking-wider transition cursor-pointer">
+                    MENGERTI // KEMBALI
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═════════════════════════════════════════════════════════════════
+         MODAL: TENTANG APLIKASI & AKREDITASI
+    ══════════════════════════════════════════════════════════════════ -->
+    <div id="modal-tentang" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 hidden" onclick="tutupModalTentang(event)">
+        <div class="w-full max-w-sm bg-tactical-card border border-tactical-border rounded-xl shadow-2xl p-5 text-center" onclick="event.stopPropagation()">
+            <!-- 3 Logos Row -->
+            <div class="w-full bg-white rounded-xl px-3 py-2.5 shadow-md border border-slate-200/60 flex items-center justify-center gap-3 mb-3.5">
+                <img src="assets/logo-telkom-university.png" alt="Telkom University" class="h-8 max-w-[80px] w-auto object-contain">
+                <div class="h-6 w-px bg-slate-200"></div>
+                <img src="assets/logo-fakultas-kedokteran.png" alt="Fakultas Kedokteran" class="h-6 max-w-[125px] w-auto object-contain">
+                <div class="h-6 w-px bg-slate-200"></div>
+                <img src="assets/logo-team-autopsy.png" alt="Tim A.U.T.O.P.S.Y." class="h-7 max-w-[36px] w-auto object-contain">
+            </div>
+
+            <h3 class="text-sm font-mono font-black text-white uppercase tracking-wider mb-1">PMI FORENSIC CLOCK AR</h3>
+            <p class="text-[10px] font-mono text-cyan-400 font-bold mb-3">TACTICAL MOBILE PROBE OS • V4.8.2</p>
+
+            <p class="text-xs text-slate-300 font-sans leading-relaxed text-left mb-3.5">
+                Aplikasi mobile pendamping boardgame forensik untuk simulasi penentuan Waktu Kematian (<em>Post-Mortem Interval</em>) menggunakan Nomogram Henssge dan pembuktian patologi medikolegal.
+            </p>
+
+            <div class="p-2.5 rounded bg-tactical-base border border-tactical-border text-left text-[10px] font-mono text-slate-400 space-y-1 mb-4">
+                <div><span class="text-white font-bold">Institusi:</span> Telkom University</div>
+                <div><span class="text-white font-bold">Fakultas:</span> Fakultas Kedokteran (School of Medicine)</div>
+                <div><span class="text-white font-bold">Tim Pengembang:</span> Tim A.U.T.O.P.S.Y.</div>
+                <div><span class="text-white font-bold">Mode:</span> Hardcore Deduction (Tanpa Bocoran Teks)</div>
+            </div>
+
+            <button onclick="tutupModalTentang()" class="w-full py-2 rounded bg-slate-800 hover:bg-slate-700 text-white font-mono font-bold text-xs uppercase tracking-wider transition cursor-pointer">
+                TUTUP
+            </button>
+        </div>
+    </div>
+
+    <!-- ═════════════════════════════════════════════════════════════════
+         SYSTEM JAVASCRIPT ENGINE (TACTICAL CLINICAL DEDUCTION)
+    ══════════════════════════════════════════════════════════════════ -->
+    <script>
+        // ═════════════════════════════════════════════════════════════
+        // CLINICAL VISUAL DATABASE FOR 7 CASES (ZERO SPOILER TEXT EXPORT)
+        // ═════════════════════════════════════════════════════════════
+        const clinicalSpecs = {
+            1: {
+                suhuMayat: 31.5,
+                canBlanch: true,
+                livorColor: '#7E22CE',
+                craniumType: 'normal',
+                abdomenType: 'normal',
+            },
+            2: {
+                suhuMayat: 34.5,
+                canBlanch: false,
+                livorColor: '#581C87',
+                craniumType: 'congested',
+                abdomenType: 'distensi',
+            },
+            3: {
+                suhuMayat: 25.5,
+                canBlanch: false,
+                livorColor: '#4C1D95',
+                craniumType: 'cloudy_cornea',
+                abdomenType: 'marbling',
+            },
+            4: {
+                suhuMayat: 26.0,
+                canBlanch: true,
+                livorColor: '#BE185D',
+                craniumType: 'white_froth',
+                abdomenType: 'watery',
+            },
+            5: {
+                suhuMayat: 28.5,
+                canBlanch: true,
+                livorColor: '#9D174D',
+                craniumType: 'red_froth',
+                abdomenType: 'salty_fluid',
+            },
+            6: {
+                suhuMayat: 29.5,
+                canBlanch: false,
+                livorColor: '#94A3B8',
+                isChestPale: true,
+                craniumType: 'ligature_furrow',
+                abdomenType: 'normal',
+            },
+            7: {
+                suhuMayat: 33.2,
+                canBlanch: true,
+                livorColor: '#6B21A8',
+                craniumType: 'cyanosis_methanol',
+                abdomenType: 'normal',
+            }
+        };
+
+        // Key Normalization Map so any alias resolves to canonical slot
+        const SLOT_MAP = {
+            'CRANIUM': 'KEPALA',
+            'KEPALA': 'KEPALA',
+            'THORAX': 'DADA',
+            'DADA': 'DADA',
+            'ABDOMEN': 'ABDOMEN',
+            'PELVIS': 'PELVIS'
+        };
+
+        let kasusMobile = 1;
+        let activeProbe = 'PELVIS';
+        let probedTemperatures = {}; // Store probed temp per case so it persists across view switches
+        let activeRoomCode = 'PMI-AUTO';
+        let peer = null;
+        let peerConn = null;
+        let mqttClient = null;
+        let isDeviceSynced = false;
+        let pingInterval = null;
+
+        const BROKERS = [
+            'wss://broker.emqx.io:8084/mqtt',
+            'wss://broker.hivemq.com:8884/mqtt'
+        ];
+        let currentBrokerIndex = 0;
+
+        const channel = new BroadcastChannel('pmi_forensic_channel');
+
+        function normalizeRoom(code) {
+            if (!code) return '';
+            let c = code.trim().toUpperCase();
+            if (!c.startsWith('PMI-')) c = 'PMI-' + c.replace(/^PMI/i, '').replace(/^-/, '');
+            return c;
+        }
+
+        // ═════════════════════════════════════════════════════════════
+        // MULTI-TRANSPORT NETWORKING (SYNCHRONIZED WITH WORKSTATION)
+        // ═════════════════════════════════════════════════════════════
+        function initKoneksi(room) {
+            const explicitRoom = (room && room.trim() && room !== 'null' && room !== 'undefined') ? room : null;
+            activeRoomCode = normalizeRoom(explicitRoom || localStorage.getItem('pmi_active_room') || 'PMI-AUTO');
+
+            document.getElementById('hud-room').textContent = `ROOM: ${activeRoomCode}`;
+            document.getElementById('input-modal-room').value = activeRoomCode;
+
+            const bannerNoRoom = document.getElementById('banner-no-room');
+            if (activeRoomCode === 'PMI-AUTO' || !explicitRoom) {
+                if (bannerNoRoom) bannerNoRoom.classList.remove('hidden');
+                setSyncStatus(false, 'UNPAIRED');
+            } else {
+                if (bannerNoRoom) bannerNoRoom.classList.add('hidden');
+                setSyncStatus(false, 'SEARCHING');
+            }
+
+            channel.postMessage({ tipe: 'CONNECT_REQUEST', room: activeRoomCode });
+            localStorage.setItem('pmi_message_to_dash', JSON.stringify({ tipe: 'CONNECT_REQUEST', room: activeRoomCode, time: Date.now() }));
+
+            connectMQTT(activeRoomCode, 0);
+            connectPeerJS(activeRoomCode);
+            initVpsRelayMobile(activeRoomCode);
+
+            if (pingInterval) clearInterval(pingInterval);
+            pingInterval = setInterval(() => {
+                if (!isDeviceSynced && activeRoomCode && activeRoomCode !== 'PMI-AUTO') {
+                    kirimPesanKeDashboard({ tipe: 'CONNECT_REQUEST', room: activeRoomCode });
+                }
+            }, 2500);
+        }
+
+        const isVpsMobile = window.location.hostname.includes('sslip.io') || window.location.hostname === '202.10.47.91';
+        let vpsMobSince = Date.now() - 5000;
+        let vpsMobTimer = null;
+
+        function initVpsRelayMobile(room) {
+            if (!isVpsMobile || !room || room === 'PMI-AUTO') return;
+            if (vpsMobTimer) clearInterval(vpsMobTimer);
+            postToVpsMobile({ tipe: 'CONNECT_REQUEST', room: room });
+            vpsMobTimer = setInterval(async () => {
+                try {
+                    const res = await fetch(`telemetry.php?action=poll&target=mobile&room=${encodeURIComponent(room)}&since=${vpsMobSince}`, { cache: 'no-store' });
+                    if (!res.ok) return;
+                    const json = await res.json();
+                    if (json && Array.isArray(json.events)) {
+                        json.events.forEach(ev => {
+                            if (ev.ts > vpsMobSince) vpsMobSince = ev.ts;
+                            if (ev.data) handleIncoming(ev.data, 'VPS Relay');
+                        });
+                    }
+                } catch(e) {}
+            }, 1200);
+        }
+
+        function postToVpsMobile(payload) {
+            if (!isVpsMobile || !activeRoomCode || activeRoomCode === 'PMI-AUTO') return;
+            try {
+                fetch(`telemetry.php?room=${encodeURIComponent(activeRoomCode)}&dir=m2d`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                }).catch(() => {});
+            } catch(e) {}
+        }
+
+        channel.onmessage = (e) => { handleIncoming(e.data, 'Lokal Tab'); };
+
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'pmi_message_to_mobile' && e.newValue) {
+                try {
+                    const parsed = JSON.parse(e.newValue);
+                    handleIncoming(parsed.data, 'LocalStorage');
+                } catch(err) {}
+            }
+            if (e.key === 'pmi_active_room' && e.newValue) {
+                activeRoomCode = normalizeRoom(e.newValue);
+                document.getElementById('hud-room').textContent = `ROOM: ${activeRoomCode}`;
+            }
+        });
+
+        function handleIncoming(data, source) {
+            if (!data || !data.tipe) return;
+
+            if (data.tipe === 'CONNECT_ACCEPT' || data.tipe === 'ROOM_HEARTBEAT' || data.tipe === 'PONG_ROOM') {
+                isDeviceSynced = true;
+                const bannerNoRoom = document.getElementById('banner-no-room');
+                if (bannerNoRoom) bannerNoRoom.classList.add('hidden');
+
+                // Adopt room if server sends one and we were in auto mode
+                if (data.room && data.room !== activeRoomCode && (activeRoomCode === 'PMI-AUTO' || !activeRoomCode)) {
+                    activeRoomCode = data.room;
+                    document.getElementById('hud-room').textContent = `ROOM: ${activeRoomCode}`;
+                    localStorage.setItem('pmi_active_room', activeRoomCode);
+                }
+
+                setSyncStatus(true, source);
+
+                if (data.kasus && data.kasus !== kasusMobile) {
+                    kasusMobile = data.kasus;
+                    const selectEl = document.getElementById('mobile-kasus');
+                    if (selectEl) selectEl.value = kasusMobile;
+                    updateMenuKasusDisplay();
+                    renderSpecimenViews();
+                }
+            }
+
+            if (data.tipe === 'GANTI_KASUS') {
+                kasusMobile = data.kasus;
+                const selectEl = document.getElementById('mobile-kasus');
+                if (selectEl) selectEl.value = kasusMobile;
+                updateMenuKasusDisplay();
+                renderSpecimenViews();
+            }
+        }
+
+        function setSyncStatus(isSynced, source) {
+            const dot = document.getElementById('dot-sync');
+            const teks = document.getElementById('teks-sync');
+            const badge = document.getElementById('badge-sync');
+            const menuDot = document.getElementById('menu-sync-dot');
+            const menuStatus = document.getElementById('menu-sync-status');
+
+            if (isSynced) {
+                isDeviceSynced = true;
+                if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-clinical';
+                if (teks) teks.textContent = 'LINKED';
+                if (badge) badge.className = 'bg-tactical-base hover:bg-slate-800 text-clinical border border-clinical/40 px-2 py-0.5 rounded font-mono font-bold transition flex items-center gap-1.5 cursor-pointer text-[9px] sm:text-[10px]';
+                if (menuDot) menuDot.className = 'w-3 h-3 rounded-full bg-clinical shrink-0';
+                if (menuStatus) {
+                    menuStatus.className = 'text-xs font-mono font-bold text-clinical truncate';
+                    menuStatus.textContent = 'TERHUBUNG // ' + (activeRoomCode || 'ONLINE');
+                }
+            } else {
+                if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-caution anim-pulse';
+                if (teks) teks.textContent = 'WAITING';
+                if (badge) badge.className = 'bg-tactical-base hover:bg-slate-800 text-caution border border-caution/40 px-2 py-0.5 rounded font-mono font-bold transition flex items-center gap-1.5 cursor-pointer text-[9px] sm:text-[10px]';
+                if (menuDot) menuDot.className = 'w-3 h-3 rounded-full bg-caution anim-pulse shrink-0';
+                if (menuStatus) {
+                    menuStatus.className = 'text-xs font-mono font-bold text-caution truncate';
+                    menuStatus.textContent = (activeRoomCode && activeRoomCode !== 'PMI-AUTO') ? `STANDBY (${activeRoomCode})` : 'STANDBY // BELUM TERHUBUNG';
+                }
+            }
+        }
+
+        function connectMQTT(room, brokerIdx) {
+            if (typeof mqtt === 'undefined' || !room || room === 'PMI-AUTO') return;
+            currentBrokerIndex = (brokerIdx !== undefined) ? (brokerIdx % BROKERS.length) : 0;
+            const brokerUrl = BROKERS[currentBrokerIndex];
+            const clientId = 'mob_' + Math.random().toString(16).substring(2, 10);
+
+            try {
+                if (mqttClient) { try { mqttClient.end(true); } catch(e) {} }
+                mqttClient = mqtt.connect(brokerUrl, {
+                    clientId, clean: true, connectTimeout: 5000, reconnectPeriod: 4000
+                });
+
+                const topicD2M = `pmi-forensic/room/${room}/d2m`;
+                const topicM2D = `pmi-forensic/room/${room}/m2d`;
+
+                let timeoutTimer = setTimeout(() => {
+                    if (mqttClient && !mqttClient.connected) connectMQTT(room, currentBrokerIndex + 1);
+                }, 5000);
+
+                mqttClient.on('connect', () => {
+                    clearTimeout(timeoutTimer);
+                    const hudSignal = document.getElementById('hud-signal-bus');
+                    if (hudSignal) hudSignal.textContent = `BUS: ${currentBrokerIndex === 0 ? 'EMQX' : 'HIVEMQ'}`;
+                    mqttClient.subscribe(topicD2M, { qos: 0 });
+                    mqttClient.publish(topicM2D, JSON.stringify({ tipe: 'CONNECT_REQUEST', room: activeRoomCode }));
+                    setSyncStatus(true, 'Cloud MQTT');
+                });
+
+                mqttClient.on('message', (topic, payload) => {
+                    try {
+                        const data = JSON.parse(payload.toString());
+                        handleIncoming(data, 'Cloud MQTT');
+                    } catch(e) {}
+                });
+
+                mqttClient.on('error', (err) => {
+                    console.warn('[MQTT Mobile Error]', err);
+                });
+            } catch(e) {
+                console.warn('[MQTT Catch]', e);
+            }
+        }
+
+        function connectPeerJS(room) {
+            if (!room || room === 'PMI-AUTO') return;
+            try {
+                if (peer) {
+                    try { peer.destroy(); } catch(e) {}
+                    peer = null;
+                }
+                const cleanRoom = room.replace(/[^A-Za-z0-9]/g, '').toLowerCase();
+                const targetPeerId = 'pmiclock-' + cleanRoom;
+                const mobilePeerId = 'mob-' + Math.random().toString(36).substring(2, 8);
+
+                peer = new Peer(mobilePeerId, {
+                    debug: 0,
+                    config: {
+                        iceServers: [
+                            { urls: 'stun:stun.l.google.com:19302' },
+                            { urls: 'stun:stun1.l.google.com:19302' },
+                            { urls: 'stun:stun2.l.google.com:19302' }
+                        ]
+                    }
+                });
+
+                peer.on('error', (err) => {
+                    console.warn('[PeerJS Mobile]', err);
+                });
+
+                peer.on('open', () => {
+                    peerConn = peer.connect(targetPeerId, { reliable: true });
+                    if (peerConn) {
+                        peerConn.on('open', () => {
+                            setSyncStatus(true, 'WebRTC P2P');
+                            isDeviceSynced = true;
+                            peerConn.send({ tipe: 'CONNECT_REQUEST', room: activeRoomCode });
+                        });
+                        peerConn.on('data', (data) => { handleIncoming(data, 'WebRTC P2P'); });
+                        peerConn.on('error', (err) => { console.warn('[PeerConn]', err); });
+                    }
+                });
+            } catch(e) {
+                console.warn('[PeerJS Catch]', e);
+            }
+        }
+
+        function kirimPesanKeDashboard(payload) {
+            channel.postMessage(payload);
+            try { localStorage.setItem('pmi_message_to_dash', JSON.stringify(payload)); } catch(e) {}
+            if (peerConn && peerConn.open) { try { peerConn.send(payload); } catch(e) {} }
+            if (mqttClient && mqttClient.connected) {
+                try { mqttClient.publish(`pmi-forensic/room/${activeRoomCode}/m2d`, JSON.stringify(payload)); } catch(e) {}
+            }
+            postToVpsMobile(payload);
+        }
+
+        // ═════════════════════════════════════════════════════════════
+        // DISPATCH SLOT INSPECTION EVENT (NO SPOILERS, ZERO AUTO-FILL)
+        // ═════════════════════════════════════════════════════════════
+        function sendSlotInspectionEvent(slot) {
+            playBeepTone(880, 0.08);
+            if (navigator.vibrate) navigator.vibrate([40, 30, 60]);
+
+            const payload = {
+                tipe: 'SLOT_INSPECTED',
+                kasus: kasusMobile,
+                slot: slot,
+                time: Date.now()
+            };
+
+            kirimPesanKeDashboard(payload);
+
+            // Kirim juga ke Laravel REST API PWI 2 agar tersimpan live di MySQL
+            try {
+                const apiUrl = (window.location.protocol.startsWith('http') && !window.location.hostname.includes('github.io'))
+                    ? (window.location.origin + '/api/autopsy-logs')
+                    : 'http://kelompok32.202.10.47.91.sslip.io/api/autopsy-logs';
+                fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: JSON.stringify({
+                        case_number: kasusMobile,
+                        room_code: activeRoomCode || 'PMI-GLOBAL',
+                        slot: slot,
+                        source: 'Mobile Web AR',
+                        finding_summary: `Inspeksi Mobile AR pada regio ${slot} untuk kasus CS-0${kasusMobile}`
+                    })
+                }).catch(() => {});
+            } catch (e) {}
+
+            const actionLabel = document.getElementById('hud-status-action');
+            if (actionLabel) actionLabel.textContent = `SIGNAL ${slot} SENT // LOGGED API`;
+        }
+
+        // ═════════════════════════════════════════════════════════════
+        // ACTIVE PROBE SELECTOR LOGIC (100% BULLETPROOF RESOLUTION)
+        // ═════════════════════════════════════════════════════════════
+        function selectProbe(rawKey) {
+            const slot = SLOT_MAP[rawKey] || rawKey;
+            activeProbe = slot;
+            playBeepTone(440, 0.05);
+
+            // Update probe selector button highlights across all button IDs
+            document.querySelectorAll('.probe-selector').forEach(btn => {
+                btn.className = 'probe-selector relative bg-tactical-base hover:bg-slate-800 border border-tactical-border py-1.5 sm:py-2 px-1 rounded text-center transition flex flex-col items-center cursor-pointer active:scale-95';
+            });
+
+            // Target either btn-probe-KEPALA or btn-probe-CRANIUM
+            const activeBtn = document.getElementById(`btn-probe-${slot}`) || document.getElementById(`btn-probe-${rawKey}`);
+            if (activeBtn) {
+                activeBtn.className = 'probe-selector relative bg-signal/15 border border-signal py-1.5 sm:py-2 px-1 rounded text-center transition flex flex-col items-center cursor-pointer active:scale-95 pulse-active';
+            }
+
+            const codeNames = {
+                'PELVIS': '[PLV-04] ENGAGED',
+                'DADA': '[THX-02] ENGAGED',
+                'KEPALA': '[CRN-01] ENGAGED',
+                'ABDOMEN': '[ABD-03] ENGAGED'
+            };
+            document.getElementById('probe-active-indicator').textContent = codeNames[slot] || `[${slot}] ENGAGED`;
+
+            // Viewport Switching
+            ['view-idle', 'view-PELVIS', 'view-DADA', 'view-KEPALA', 'view-ABDOMEN'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
+
+            const targetView = document.getElementById(`view-${slot}`);
+            if (targetView) targetView.classList.remove('hidden');
+
+            const modeLabels = {
+                'PELVIS': '[PROBE: RECTAL CORE THERMAL // PLV-04]',
+                'DADA': '[PROBE: THORACIC LIVOR MORTIS // THX-02]',
+                'KEPALA': '[PROBE: CRANIUM & CERVICAL // CRN-01]',
+                'ABDOMEN': '[PROBE: ABDOMINAL CAECUM // ABD-03]'
+            };
+            document.getElementById('reticle-mode-label').textContent = modeLabels[slot] || '[PROBE: ENGAGED]';
+
+            renderSpecimenViews();
+        }
+
+        function ubahKasusMobile() {
+            kasusMobile = parseInt(document.getElementById('mobile-kasus').value);
+            kirimPesanKeDashboard({ tipe: 'GANTI_KASUS', kasus: kasusMobile });
+            updateMenuKasusDisplay();
+            renderSpecimenViews();
+        }
+
+        function renderSpecimenViews() {
+            const spec = clinicalSpecs[kasusMobile] || clinicalSpecs[1];
+
+            // 1. Pelvis LCD (Restore if already probed for this case)
+            if (probedTemperatures[kasusMobile]) {
+                const tempVal = probedTemperatures[kasusMobile];
+                document.getElementById('pelvis-lcd-temp').textContent = tempVal;
+                document.getElementById('pelvis-lcd-temp').className = 'text-2xl sm:text-3xl font-mono font-black text-clinical tracking-wider';
+                document.getElementById('pelvis-depth-label').textContent = '12.0 CM';
+                document.getElementById('pelvis-progress-bar').style.width = '100%';
+                document.getElementById('pelvis-sensor-status').textContent = 'VERIFIED';
+                document.getElementById('btn-probe-pelvis-text').textContent = `✓ PROBE ACTIVE (${tempVal}) - KLIK ULANG`;
+            } else {
+                document.getElementById('pelvis-lcd-temp').textContent = '--.- °C';
+                document.getElementById('pelvis-lcd-temp').className = 'text-2xl sm:text-3xl font-mono font-black text-slate-500 tracking-wider';
+                document.getElementById('pelvis-depth-label').textContent = '0.0 CM';
+                document.getElementById('pelvis-progress-bar').style.width = '0%';
+                document.getElementById('pelvis-sensor-status').textContent = 'READY';
+                document.getElementById('btn-probe-pelvis-text').textContent = 'PROBE TISSUE (CLICK OR HOLD 2.5s)';
+                document.getElementById('pelvis-instruction').textContent = 'Klik atau tahan tombol di atas untuk memulai penetrasi sensor suhu rektal.';
+                document.getElementById('pelvis-instruction').className = 'text-[9px] sm:text-[10px] font-mono text-slate-400 mt-1.5 sm:mt-2 text-center leading-relaxed';
+            }
+
+            // 2. Setup DADA Blanching Visuals
+            const livor = document.getElementById('livor-patch');
+            const target = document.getElementById('blanch-touch-target');
+            const centerText = document.getElementById('livor-center-text');
+
+            if (spec.isChestPale) {
+                livor.style.backgroundColor = '#94A3B8';
+                target.style.borderColor = '#475569';
+                centerText.textContent = 'PALE / NO LIVOR';
+                centerText.className = 'text-[9px] font-mono font-black tracking-widest text-slate-700 uppercase';
+            } else {
+                livor.style.backgroundColor = spec.livorColor;
+                target.style.borderColor = '#1E293B';
+                centerText.textContent = 'TOUCH TARGET';
+                centerText.className = 'text-[9px] sm:text-[10px] font-mono font-black tracking-widest text-white/80 uppercase';
+            }
+            document.getElementById('blanch-progress-ring').style.strokeDashoffset = '276';
+
+            // 3. Render Cranium Specimen
+            renderCraniumSpecimen(spec);
+
+            // 4. Render Abdomen Specimen
+            renderAbdomenSpecimen(spec);
+        }
+
+        // ═════════════════════════════════════════════════════════════
+        // INTERACTION 1: PELVIS PROBE (SEAMLESS CLICK + HOLD SUPPORT)
+        // ═════════════════════════════════════════════════════════════
+        let isPelvisProbing = false;
+        let pelvisTimer = null;
+        const PELVIS_HOLD_MS = 2500;
+
+        function triggerPelvisProbe() {
+            if (isPelvisProbing) return;
+            isPelvisProbing = true;
+
+            const startTime = Date.now();
+            playBeepTone(600, 0.08);
+
+            const btnText = document.getElementById('btn-probe-pelvis-text');
+            const inst = document.getElementById('pelvis-instruction');
+            const progressBar = document.getElementById('pelvis-progress-bar');
+            const depthLabel = document.getElementById('pelvis-depth-label');
+
+            btnText.textContent = 'PENETRATING TISSUE... [2.5s]';
+            inst.textContent = 'SENSOR SEDANG MENGUKUR SUHU INTERNAL REKTAL...';
+            inst.className = 'text-[9px] sm:text-[10px] font-mono text-signal font-bold mt-1.5 sm:mt-2 text-center anim-pulse';
+
+            if (pelvisTimer) clearInterval(pelvisTimer);
+
+            pelvisTimer = setInterval(() => {
+                const elapsed = Date.now() - startTime;
+                const ratio = Math.min(elapsed / PELVIS_HOLD_MS, 1.0);
+                progressBar.style.width = `${ratio * 100}%`;
+                depthLabel.textContent = `${(ratio * 12).toFixed(1)} CM`;
+
+                if (elapsed >= PELVIS_HOLD_MS) {
+                    clearInterval(pelvisTimer);
+                    pelvisTimer = null;
+                    isPelvisProbing = false;
+                    finishPelvisProbe();
+                }
+            }, 40);
+        }
+
+        function finishPelvisProbe() {
+            const spec = clinicalSpecs[kasusMobile] || clinicalSpecs[1];
+            playBeepTone(1200, 0.15);
+
+            const tempVal = spec.suhuMayat.toFixed(1) + ' °C';
+            probedTemperatures[kasusMobile] = tempVal;
+
+            const lcd = document.getElementById('pelvis-lcd-temp');
+            lcd.textContent = tempVal;
+            lcd.className = 'text-2xl sm:text-3xl font-mono font-black text-clinical tracking-wider';
+
+            document.getElementById('pelvis-sensor-status').textContent = 'VERIFIED';
+            document.getElementById('btn-probe-pelvis-text').textContent = `✓ PROBE ACTIVE (${tempVal}) - KLIK ULANG`;
+
+            const inst = document.getElementById('pelvis-instruction');
+            inst.innerHTML = `<span class="text-clinical font-black">[LOCAL READOUT READY]</span><br>DIKTEKAN ANGKA <span class="text-white font-bold underline font-mono text-xs">${tempVal}</span> KEPADA OPERATOR LAPTOP SECARA LISAN!`;
+            inst.className = 'text-[9px] sm:text-[10px] font-mono text-slate-200 mt-1.5 sm:mt-2 text-center bg-tactical-card p-1.5 sm:p-2 rounded border border-clinical/30';
+
+            // Kirim ke laptop HANYA event verifikasi slot, BUKAN angka suhu!
+            sendSlotInspectionEvent('PELVIS');
+        }
+
+        // ═════════════════════════════════════════════════════════════
+        // INTERACTION 2: DADA BLANCHING TEST (SEAMLESS CLICK + HOLD)
+        // ═════════════════════════════════════════════════════════════
+        let isBlanchTesting = false;
+        let blanchTimer = null;
+        const BLANCH_HOLD_MS = 3000;
+        const RING_CIRCUMFERENCE = 276;
+
+        function triggerBlanchTest() {
+            if (isBlanchTesting) return;
+            isBlanchTesting = true;
+
+            const startTime = Date.now();
+            playBeepTone(520, 0.08);
+
+            const spec = clinicalSpecs[kasusMobile] || clinicalSpecs[1];
+            const livor = document.getElementById('livor-patch');
+            const centerText = document.getElementById('livor-center-text');
+            const btnText = document.getElementById('btn-blanch-text');
+            const inst = document.getElementById('blanch-instruction');
+            const ring = document.getElementById('blanch-progress-ring');
+
+            btnText.textContent = 'APPLYING 3.0s DIGITAL PRESSURE...';
+            inst.textContent = 'MENERAPKAN TEKANAN JARI PADA JARINGAN LEBAM (3.0s)...';
+            inst.className = 'text-[9px] sm:text-[10px] font-mono text-signal font-bold mt-1.5 text-center';
+
+            if (blanchTimer) clearInterval(blanchTimer);
+
+            blanchTimer = setInterval(() => {
+                const elapsed = Date.now() - startTime;
+                const ratio = Math.min(elapsed / BLANCH_HOLD_MS, 1.0);
+
+                const offset = RING_CIRCUMFERENCE - (ratio * RING_CIRCUMFERENCE);
+                ring.style.strokeDashoffset = offset;
+
+                if (spec.canBlanch) {
+                    livor.style.backgroundColor = `color-mix(in srgb, #F8FAFC ${Math.floor(ratio * 92)}%, ${spec.livorColor})`;
+                }
+
+                if (elapsed >= BLANCH_HOLD_MS) {
+                    clearInterval(blanchTimer);
+                    blanchTimer = null;
+                    isBlanchTesting = false;
+                    finishBlanchTest();
+                }
+            }, 40);
+        }
+
+        function finishBlanchTest() {
+            const spec = clinicalSpecs[kasusMobile] || clinicalSpecs[1];
+            const livor = document.getElementById('livor-patch');
+            const centerText = document.getElementById('livor-center-text');
+            const btnText = document.getElementById('btn-blanch-text');
+            const inst = document.getElementById('blanch-instruction');
+
+            playBeepTone(960, 0.12);
+
+            if (spec.canBlanch) {
+                livor.style.backgroundColor = '#F8FAFC';
+                centerText.textContent = 'BLANCHED';
+                centerText.className = 'text-[9px] sm:text-[10px] font-mono font-black text-slate-800 uppercase';
+                inst.textContent = 'UJI SELESAI: AMATI PROSES PENGISIAN ULANG DARAH KAPILER (RE-FILL).';
+                inst.className = 'text-[9px] sm:text-[10px] font-mono text-clinical font-bold mt-1.5 text-center';
+
+                setTimeout(() => {
+                    livor.style.backgroundColor = spec.livorColor;
+                    centerText.textContent = 'RE-FILLED';
+                    centerText.className = 'text-[9px] sm:text-[10px] font-mono font-black text-white/80 uppercase';
+                }, 2600);
+            } else {
+                livor.style.backgroundColor = spec.isChestPale ? '#94A3B8' : spec.livorColor;
+                centerText.textContent = spec.isChestPale ? 'PALE' : 'FIXED';
+                centerText.className = 'text-[9px] sm:text-[10px] font-mono font-black text-white uppercase';
+                inst.textContent = 'UJI SELESAI: WARNA TETAP PEKAT TANPA BLANCHING.';
+                inst.className = 'text-[9px] sm:text-[10px] font-mono text-caution font-bold mt-1.5 text-center';
+            }
+
+            btnText.textContent = '✓ BLANCH TEST LOGGED (CLICK TO RETEST)';
+            sendSlotInspectionEvent('DADA');
+        }
+
+        // ═════════════════════════════════════════════════════════════
+        // INTERACTION 3: CRANIUM INSPECT (PURE VISUAL + CONTROLS)
+        // ═════════════════════════════════════════════════════════════
+        let craniumZoom = 1.0;
+        let craniumUV = false;
+
+        function toggleCraniumZoom() {
+            craniumZoom = (craniumZoom === 1.0) ? 2.5 : (craniumZoom === 2.5 ? 5.0 : 1.0);
+            document.getElementById('btn-zoom-val').textContent = `${craniumZoom.toFixed(1)}X`;
+            document.getElementById('optic-zoom-label').textContent = `ZOOM: ${craniumZoom.toFixed(1)}X`;
+            document.getElementById('cranium-specimen').style.transform = `scale(${craniumZoom})`;
+            playBeepTone(750, 0.04);
+        }
+
+        function toggleCraniumUV() {
+            craniumUV = !craniumUV;
+            document.getElementById('btn-uv-val').textContent = craniumUV ? 'UV 365nm' : 'WHITE';
+            document.getElementById('optic-uv-label').textContent = craniumUV ? 'SPECTRUM: WOODS LAMP 365nm' : 'SPECTRUM: VISIBLE';
+            document.getElementById('cranium-canvas-box').style.filter = craniumUV ? 'hue-rotate(240deg) saturate(2.5) contrast(1.5)' : 'none';
+            playBeepTone(1100, 0.04);
+        }
+
+        function logCraniumInspect() {
+            const btn = document.getElementById('btn-log-cranium');
+            const txt = document.getElementById('btn-log-cranium-text');
+            btn.className = 'w-full mt-2 py-2 sm:py-2.5 rounded bg-clinical hover:bg-emerald-600 text-white font-mono font-bold text-[10px] sm:text-xs uppercase tracking-wider transition cursor-pointer shadow-md shadow-clinical/30 active:scale-[0.98] flex items-center justify-center gap-1.5';
+            txt.textContent = '✓ CRANIAL OBSERVATION LOGGED (SENT)';
+            sendSlotInspectionEvent('KEPALA');
+        }
+
+        function renderCraniumSpecimen(spec) {
+            const container = document.getElementById('cranium-specimen');
+            container.style.transform = 'scale(1.0)';
+            craniumZoom = 1.0;
+            craniumUV = false;
+            document.getElementById('btn-zoom-val').textContent = '1.0X';
+            document.getElementById('btn-uv-val').textContent = 'WHITE';
+            document.getElementById('cranium-canvas-box').style.filter = 'none';
+
+            const btn = document.getElementById('btn-log-cranium');
+            const txt = document.getElementById('btn-log-cranium-text');
+            if (btn && txt) {
+                btn.className = 'w-full mt-2 py-2 sm:py-2.5 rounded bg-signal hover:bg-blue-600 text-white font-mono font-bold text-[10px] sm:text-xs uppercase tracking-wider transition cursor-pointer shadow-md shadow-signal/30 active:scale-[0.98] flex items-center justify-center gap-1.5';
+                txt.textContent = 'LOG CRANIAL OBSERVATION';
+            }
+
+            let visualHtml = '';
+
+            switch(spec.craniumType) {
+                case 'white_froth':
+                    visualHtml = `
+                        <div class="flex flex-col items-center">
+                            <div class="w-14 h-10 sm:w-16 sm:h-12 rounded-t-full bg-slate-300 relative border border-slate-400">
+                                <div class="absolute bottom-1 w-8 sm:w-10 h-2.5 sm:h-3 rounded-full bg-rose-900"></div>
+                                <div class="absolute -bottom-2 w-12 sm:w-14 h-6 sm:h-7 bg-white/95 rounded-full border border-slate-200 blur-[0.6px] flex items-center justify-center shadow-lg">
+                                    <div class="w-2 h-2 rounded-full bg-slate-200 m-0.5"></div>
+                                    <div class="w-3 h-3 rounded-full bg-white m-0.5"></div>
+                                    <div class="w-2 h-2 rounded-full bg-slate-100 m-0.5"></div>
+                                </div>
+                            </div>
+                            <span class="text-[8.5px] sm:text-[9px] font-mono text-slate-400 uppercase tracking-widest mt-2 sm:mt-3">PERIORAL REGION OPTIC</span>
+                        </div>
+                    `;
+                    break;
+                case 'red_froth':
+                    visualHtml = `
+                        <div class="flex flex-col items-center">
+                            <div class="w-14 h-10 sm:w-16 sm:h-12 rounded-t-full bg-slate-400 relative border border-slate-500">
+                                <div class="absolute bottom-1 w-8 sm:w-10 h-2.5 sm:h-3 rounded-full bg-red-950"></div>
+                                <div class="absolute -bottom-2.5 w-14 sm:w-16 h-7 sm:h-8 bg-red-300/90 rounded-full border border-red-400 blur-[0.4px] flex items-center justify-center shadow-lg">
+                                    <div class="w-3 h-3 rounded-full bg-red-400 m-0.5"></div>
+                                    <div class="w-3.5 h-3.5 rounded-full bg-red-200 m-0.5"></div>
+                                    <div class="w-3 h-3 rounded-full bg-red-500/80 m-0.5"></div>
+                                </div>
+                            </div>
+                            <span class="text-[8.5px] sm:text-[9px] font-mono text-red-300 uppercase tracking-widest mt-2.5 sm:mt-3">BLOOD-STAINED FROTH SPECIMEN</span>
+                        </div>
+                    `;
+                    break;
+                case 'ligature_furrow':
+                    visualHtml = `
+                        <div class="flex flex-col items-center">
+                            <div class="w-16 sm:w-20 h-11 sm:h-14 rounded-b-xl bg-slate-300 relative border border-slate-400 flex items-center justify-center">
+                                <svg class="w-full h-7 sm:h-8 text-amber-900" viewBox="0 0 100 40">
+                                    <path d="M 10,10 Q 50,38 90,10" stroke="#78350F" stroke-width="6" fill="none" stroke-linecap="round"/>
+                                    <path d="M 10,10 Q 50,38 90,10" stroke="#451A03" stroke-width="2" fill="none" stroke-dasharray="3,3"/>
+                                </svg>
+                            </div>
+                            <span class="text-[8.5px] sm:text-[9px] font-mono text-amber-400 uppercase tracking-widest mt-1">POSTERIOR CERVICAL FURROW</span>
+                        </div>
+                    `;
+                    break;
+                case 'cyanosis_methanol':
+                    visualHtml = `
+                        <div class="flex items-center gap-3 sm:gap-4">
+                            <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-slate-200 border-2 border-slate-400 flex items-center justify-center">
+                                <div class="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-black border border-slate-900"></div>
+                            </div>
+                            <div class="flex flex-col items-center">
+                                <div class="w-12 sm:w-14 h-3.5 sm:h-4 rounded-full bg-indigo-950 border border-indigo-700"></div>
+                                <div class="w-10 sm:w-12 h-2.5 sm:h-3 rounded-full bg-purple-950 mt-0.5 border border-purple-800"></div>
+                            </div>
+                        </div>
+                        <span class="text-[8.5px] sm:text-[9px] font-mono text-indigo-300 uppercase tracking-widest mt-1.5 sm:mt-2">PUPILLARY &amp; LABIAL CYNOSIS</span>
+                    `;
+                    break;
+                case 'cloudy_cornea':
+                    visualHtml = `
+                        <div class="flex items-center gap-3">
+                            <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-slate-300 border-2 border-slate-500 flex items-center justify-center">
+                                <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-slate-400/90 border border-slate-600 blur-[0.8px]"></div>
+                            </div>
+                        </div>
+                        <span class="text-[8.5px] sm:text-[9px] font-mono text-slate-400 uppercase tracking-widest mt-1.5 sm:mt-2">CORNEAL OPACITY // ECTASIA</span>
+                    `;
+                    break;
+                case 'congested':
+                    visualHtml = `
+                        <div class="w-14 sm:w-16 h-11 sm:h-14 rounded-2xl bg-rose-950 border border-rose-800 flex items-center justify-center">
+                            <div class="w-8 sm:w-10 h-2.5 sm:h-3 rounded-full bg-purple-950"></div>
+                        </div>
+                        <span class="text-[8.5px] sm:text-[9px] font-mono text-rose-400 uppercase tracking-widest mt-1.5 sm:mt-2">FACIAL CONGESTIVE CONTOUR</span>
+                    `;
+                    break;
+                default:
+                    visualHtml = `
+                        <div class="flex items-center gap-2.5 sm:gap-3">
+                            <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-slate-200 border border-slate-400 flex items-center justify-center">
+                                <div class="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-black"></div>
+                            </div>
+                            <div class="w-10 sm:w-12 h-3.5 sm:h-4 rounded-full bg-rose-300 border border-rose-400"></div>
+                        </div>
+                        <span class="text-[8.5px] sm:text-[9px] font-mono text-slate-400 uppercase tracking-widest mt-1.5 sm:mt-2">UNREMARKABLE ORAL/OPTIC STRUCTURE</span>
+                    `;
+            }
+
+            container.innerHTML = visualHtml;
+        }
+
+        // ═════════════════════════════════════════════════════════════
+        // INTERACTION 4: ABDOMEN INSPECT (PURE VISUAL + CONTROLS)
+        // ═════════════════════════════════════════════════════════════
+        let abdomenContrast = false;
+
+        function toggleAbdomenEnhance() {
+            abdomenContrast = !abdomenContrast;
+            document.getElementById('btn-abd-contrast').textContent = abdomenContrast ? 'HIGH' : 'NORM';
+            document.getElementById('abdomen-filter-label').textContent = abdomenContrast ? 'ENHANCED' : 'STANDARD';
+            document.getElementById('abdomen-canvas-box').style.filter = abdomenContrast ? 'contrast(2.2) brightness(1.1)' : 'none';
+            playBeepTone(800, 0.04);
+        }
+
+        function palpasiAbdomen() {
+            playBeepTone(320, 0.1);
+            if (navigator.vibrate) navigator.vibrate(60);
+            const box = document.getElementById('abdomen-canvas-box');
+            box.style.transform = 'scale(0.96)';
+            setTimeout(() => { box.style.transform = 'scale(1.0)'; }, 150);
+        }
+
+        function logAbdomenInspect() {
+            const btn = document.getElementById('btn-log-abdomen');
+            const txt = document.getElementById('btn-log-abdomen-text');
+            btn.className = 'w-full mt-2 py-2 sm:py-2.5 rounded bg-clinical hover:bg-emerald-600 text-white font-mono font-bold text-[10px] sm:text-xs uppercase tracking-wider transition cursor-pointer shadow-md shadow-clinical/30 active:scale-[0.98] flex items-center justify-center gap-1.5';
+            txt.textContent = '✓ ABDOMINAL OBSERVATION LOGGED (SENT)';
+            sendSlotInspectionEvent('ABDOMEN');
+        }
+
+        function renderAbdomenSpecimen(spec) {
+            const container = document.getElementById('abdomen-specimen');
+            abdomenContrast = false;
+            document.getElementById('btn-abd-contrast').textContent = 'NORM';
+            document.getElementById('abdomen-canvas-box').style.filter = 'none';
+
+            const btn = document.getElementById('btn-log-abdomen');
+            const txt = document.getElementById('btn-log-abdomen-text');
+            if (btn && txt) {
+                btn.className = 'w-full mt-2 py-2 sm:py-2.5 rounded bg-signal hover:bg-blue-600 text-white font-mono font-bold text-[10px] sm:text-xs uppercase tracking-wider transition cursor-pointer shadow-md shadow-signal/30 active:scale-[0.98] flex items-center justify-center gap-1.5';
+                txt.textContent = 'LOG ABDOMINAL OBSERVATION';
+            }
+
+            let visualHtml = '';
+
+            switch(spec.abdomenType) {
+                case 'marbling':
+                    visualHtml = `
+                        <div class="w-full h-full relative flex items-center justify-center">
+                            <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-emerald-950/80 border border-emerald-600/80 relative flex items-center justify-center shadow-lg">
+                                <svg class="w-full h-full text-emerald-400 opacity-90" viewBox="0 0 100 100">
+                                    <path d="M 20,50 Q 40,30 50,50 T 80,45" stroke="#10B981" stroke-width="2.5" fill="none"/>
+                                    <path d="M 50,50 Q 60,70 75,80" stroke="#10B981" stroke-width="2" fill="none"/>
+                                    <path d="M 35,40 Q 30,70 20,80" stroke="#059669" stroke-width="1.8" fill="none"/>
+                                    <path d="M 50,50 Q 70,30 85,25" stroke="#059669" stroke-width="1.8" fill="none"/>
+                                </svg>
+                            </div>
+                        </div>
+                    `;
+                    break;
+                case 'distensi':
+                    visualHtml = `
+                        <div class="w-full h-full relative flex items-center justify-center">
+                            <div class="w-24 sm:w-28 h-16 sm:h-20 rounded-full bg-amber-950/40 border border-emerald-900/50 flex items-center justify-center shadow-md">
+                                <div class="w-10 sm:w-12 h-10 sm:h-12 rounded-full bg-emerald-900/40 blur-[4px]"></div>
+                            </div>
+                        </div>
+                    `;
+                    break;
+                case 'watery':
+                    visualHtml = `
+                        <div class="w-full h-full relative flex items-center justify-center">
+                            <div class="w-28 sm:w-32 h-16 sm:h-20 rounded-full bg-slate-800 border border-cyan-800/60 flex items-center justify-center">
+                                <div class="text-[8.5px] sm:text-[9px] font-mono text-cyan-400/80">FLUID CONTOUR // MACERATION</div>
+                            </div>
+                        </div>
+                    `;
+                    break;
+                default:
+                    visualHtml = `
+                        <div class="w-full h-full relative flex items-center justify-center">
+                            <div class="w-24 sm:w-28 h-14 sm:h-18 rounded-full bg-slate-900/60 border border-slate-800 flex items-center justify-center">
+                                <span class="text-[8.5px] sm:text-[9px] font-mono text-slate-500 uppercase">FLAT CAECAL WALL // UNREMARKABLE</span>
+                            </div>
+                        </div>
+                    `;
+            }
+
+            container.innerHTML = visualHtml;
+        }
+
+        // ═════════════════════════════════════════════════════════════
+        // AUDIO SYNTHESIZER
+        // ═════════════════════════════════════════════════════════════
+        let audioCtx = null;
+        function getAudioContext() {
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                return audioCtx;
+            } catch(e) {
+                return null;
+            }
+        }
+
+        function playBeepTone(freq, dur) {
+            try {
+                const ctx = getAudioContext();
+                if (!ctx) return;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, ctx.currentTime);
+                gain.gain.setValueAtTime(0.08, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + dur);
+            } catch(e) {}
+        }
+
+        // ═════════════════════════════════════════════════════════════
+        // REAL CAMERA STREAM TOGGLE (WITH HTTP / SECURE CONTEXT FALLBACK)
+        // ═════════════════════════════════════════════════════════════
+        let cameraStream = null;
+        let cameraSimActive = false;
+
+        function tutupCamNotice() {
+            const banner = document.getElementById('cam-notice-banner');
+            if (banner) banner.classList.add('hidden');
+        }
+
+        function aktivasiCamSimulasi(alasan, showHttpsLink) {
+            const simFeed = document.getElementById('camera-sim-feed');
+            const dot = document.getElementById('cam-dot');
+            const label = document.getElementById('cam-label');
+            const banner = document.getElementById('cam-notice-banner');
+            const noticeText = document.getElementById('cam-notice-text');
+            const httpsLink = document.getElementById('cam-https-link');
+            const actionLabel = document.getElementById('hud-status-action');
+
+            cameraSimActive = true;
+            if (simFeed) simFeed.classList.remove('hidden');
+            if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+            if (label) label.textContent = 'CAM: SIM';
+            if (actionLabel) actionLabel.textContent = 'STATUS: OPTICAL SIM ACTIVE';
+
+            if (banner && noticeText) {
+                noticeText.textContent = alasan;
+                banner.classList.remove('hidden');
+            }
+            if (httpsLink) {
+                if (showHttpsLink) {
+                    const targetRoom = activeRoomCode && activeRoomCode !== 'PMI-AUTO' ? `?room=${encodeURIComponent(activeRoomCode)}&autostart=1` : '?autostart=1';
+                    httpsLink.href = `https://chocopie21.github.io/pmi-forensic-clock-ar/mobile.html${targetRoom}`;
+                    httpsLink.classList.remove('hidden');
+                } else {
+                    httpsLink.classList.add('hidden');
+                }
+            }
+            playBeepTone(780, 0.08);
+        }
+
+        async function toggleKamera() {
+            const video = document.getElementById('camera-stream');
+            const simFeed = document.getElementById('camera-sim-feed');
+            const dot = document.getElementById('cam-dot');
+            const label = document.getElementById('cam-label');
+            const actionLabel = document.getElementById('hud-status-action');
+
+            if (cameraStream || cameraSimActive) {
+                if (cameraStream) {
+                    cameraStream.getTracks().forEach(t => t.stop());
+                    cameraStream = null;
+                }
+                cameraSimActive = false;
+                if (video) {
+                    video.srcObject = null;
+                    video.classList.add('hidden');
+                }
+                if (simFeed) simFeed.classList.add('hidden');
+                tutupCamNotice();
+                if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-slate-500';
+                if (label) label.textContent = 'CAM: OFF';
+                if (actionLabel) actionLabel.textContent = 'STATUS: STANDBY';
+                return;
+            }
+
+            if (!window.isSecureContext || !navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+                aktivasiCamSimulasi('Kamera HP butuh HTTPS (link ini HTTP). Mode Optical Sim aktif.', !window.isSecureContext);
+                return;
+            }
+
+            try {
+                try {
+                    cameraStream = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: { ideal: 'environment' } },
+                        audio: false
+                    });
+                } catch (constraintErr) {
+                    cameraStream = await navigator.mediaDevices.getUserMedia({
+                        video: true,
+                        audio: false
+                    });
+                }
+                video.setAttribute('playsinline', '');
+                video.muted = true;
+                video.srcObject = cameraStream;
+                video.classList.remove('hidden');
+                await video.play().catch(() => {});
+                tutupCamNotice();
+                if (simFeed) simFeed.classList.add('hidden');
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-clinical';
+                label.textContent = 'CAM: LIVE';
+                if (actionLabel) actionLabel.textContent = 'STATUS: CAMERA LIVE';
+                playBeepTone(1000, 0.08);
+            } catch (err) {
+                aktivasiCamSimulasi(`Izin/hardware kamera tidak tersedia (${err.name || 'Error'}). Mode Optical Sim aktif.`, false);
+            }
+        }
+
+        // ═════════════════════════════════════════════════════════════
+        // PAIRING MODAL
+        // ═════════════════════════════════════════════════════════════
+        function bukaModalKoneksi() {
+            document.getElementById('modal-koneksi').classList.remove('hidden');
+            setTimeout(() => {
+                const inp = document.getElementById('input-modal-room');
+                if (inp) {
+                    inp.focus();
+                    inp.select();
+                }
+            }, 100);
+        }
+        function tutupModalKoneksi(e) {
+            if (!e || e.target === document.getElementById('modal-koneksi')) {
+                document.getElementById('modal-koneksi').classList.add('hidden');
+            }
+        }
+        function simpanKoneksiModal() {
+            const val = document.getElementById('input-modal-room').value;
+            if (val && val.trim()) {
+                const clean = normalizeRoom(val.trim());
+                initKoneksi(clean);
+                tutupModalKoneksi();
+                playBeepTone(1000, 0.08);
+            }
+        }
+        function masukModeLokal() {
+            initKoneksi('PMI-LOKAL');
+            setSyncStatus(true, 'Mode Lokal');
+            tutupModalKoneksi();
+        }
+
+        // ═════════════════════════════════════════════════════════════
+        // NATIVE MOBILE APP NAVIGATION & SCREEN MANAGEMENT
+        // ═════════════════════════════════════════════════════════════
+        const CASE_METADATA = {
+            1: { code: 'CS-01', name: 'BATHROOM AC', temp: '20°C', desc: 'Korban ditemukan di dalam kamar mandi ber-AC tertutup. Suhu ruangan rendah.' },
+            2: { code: 'CS-02', name: 'WAREHOUSE HEAT', temp: '33°C', desc: 'Korban ditemukan di lantai gudang seng tanpa sirkulasi udara.' },
+            3: { code: 'CS-03', name: 'OPEN ORCHARD', temp: '24°C', desc: 'Korban tergeletak di kebun buah terbuka di bawah pohon rindang.' },
+            4: { code: 'CS-04', name: 'FRESHWATER SUBMERSION', temp: '22°C', desc: 'Korban tenggelam di danau air tawar tenang.' },
+            5: { code: 'CS-05', name: 'SALTWATER SUBMERSION', temp: '26°C', desc: 'Korban tenggelam di muara pesisir pantai air asin.' },
+            6: { code: 'CS-06', name: 'MECHANICAL ASPHYXIA', temp: '18°C', desc: 'Korban tergantung di gudang terpencil udara dingin.' },
+            7: { code: 'CS-07', name: 'METHANOL TOXICITY', temp: '24°C', desc: 'Korban intoksikasi alkohol oplosan di kamar tertutup.' }
+        };
+
+        function navigasiKeScreen(screenId) {
+            const screenMenu = document.getElementById('screen-main-menu');
+            const screenProbe = document.getElementById('screen-probe');
+
+            playBeepTone(900, 0.05);
+            if (navigator.vibrate) navigator.vibrate(15);
+
+            if (screenId === 'probe') {
+                screenMenu.classList.add('hidden');
+                screenProbe.classList.remove('hidden');
+                selectProbe(activeProbe || 'PELVIS');
+            } else {
+                screenProbe.classList.add('hidden');
+                screenMenu.classList.remove('hidden');
+                updateMenuKasusDisplay();
+            }
+        }
+
+        // Live Device Clock Simulator
+        function updateAppClock() {
+            const now = new Date();
+            const hrs = String(now.getHours()).padStart(2, '0');
+            const mins = String(now.getMinutes()).padStart(2, '0');
+            const clockEl = document.getElementById('app-clock');
+            if (clockEl) clockEl.textContent = `${hrs}:${mins}`;
+        }
+        setInterval(updateAppClock, 1000);
+
+        // Update Case Labels across Menu
+        function updateMenuKasusDisplay() {
+            const info = CASE_METADATA[kasusMobile] || CASE_METADATA[1];
+            const labelEl = document.getElementById('menu-active-case-label');
+            if (labelEl) {
+                labelEl.textContent = `[${info.code}] ${info.name} // ${info.temp}`;
+            }
+            const selectEl = document.getElementById('mobile-kasus');
+            if (selectEl && parseInt(selectEl.value) !== kasusMobile) {
+                selectEl.value = kasusMobile;
+            }
+        }
+
+        // ═════════════════════════════════════════════════════════════
+        // CASE SELECTION BOTTOM-SHEET / MODAL
+        // ═════════════════════════════════════════════════════════════
+        function renderDaftarKasusModal() {
+            const container = document.getElementById('daftar-kartu-kasus');
+            if (!container) return;
+
+            container.innerHTML = Object.keys(CASE_METADATA).map(kId => {
+                const id = parseInt(kId);
+                const c = CASE_METADATA[id];
+                const isActive = (id === kasusMobile);
+
+                return `
+                    <div onclick="pilihKasusDariModal(${id})" class="p-2.5 rounded-lg border transition cursor-pointer active:scale-98 flex items-center justify-between ${
+                        isActive
+                            ? 'bg-signal/20 border-signal text-white'
+                            : 'bg-tactical-base hover:bg-slate-800 border-tactical-border text-slate-300'
+                    }">
+                        <div class="min-w-0 pr-2">
+                            <div class="flex items-center gap-1.5 font-mono text-[10px]">
+                                <span class="font-bold ${isActive ? 'text-signal' : 'text-slate-400'}">[${c.code}]</span>
+                                <span class="font-bold text-white truncate">${c.name}</span>
+                                <span class="text-cyan-400 font-bold shrink-0">// ${c.temp}</span>
+                            </div>
+                            <p class="text-[9.5px] text-slate-400 font-sans mt-0.5 line-clamp-2 leading-tight">${c.desc}</p>
+                        </div>
+                        <div class="shrink-0">
+                            ${
+                                isActive
+                                    ? '<span class="w-5 h-5 rounded-full bg-signal text-white flex items-center justify-center text-[10px] font-bold">✓</span>'
+                                    : '<span class="w-5 h-5 rounded-full border border-slate-700 flex items-center justify-center text-[10px] text-slate-500">→</span>'
+                            }
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function bukaModalKasus() {
+            renderDaftarKasusModal();
+            document.getElementById('modal-kasus').classList.remove('hidden');
+        }
+
+        function tutupModalKasus(e) {
+            if (!e || e.target === document.getElementById('modal-kasus')) {
+                document.getElementById('modal-kasus').classList.add('hidden');
+            }
+        }
+
+        function pilihKasusDariModal(caseId) {
+            kasusMobile = caseId;
+            const selectEl = document.getElementById('mobile-kasus');
+            if (selectEl) selectEl.value = caseId;
+            kirimPesanKeDashboard({ tipe: 'GANTI_KASUS', kasus: kasusMobile });
+            updateMenuKasusDisplay();
+            renderSpecimenViews();
+            tutupModalKasus();
+            playBeepTone(1100, 0.08);
+            if (navigator.vibrate) navigator.vibrate(25);
+        }
+
+        // ═════════════════════════════════════════════════════════════
+        // FIELD GUIDE & ABOUT MODALS
+        // ═════════════════════════════════════════════════════════════
+        function bukaModalPanduan() { document.getElementById('modal-panduan').classList.remove('hidden'); }
+        function tutupModalPanduan(e) {
+            if (!e || e.target === document.getElementById('modal-panduan')) {
+                document.getElementById('modal-panduan').classList.add('hidden');
+            }
+        }
+
+        function bukaModalTentang() { document.getElementById('modal-tentang').classList.remove('hidden'); }
+        function tutupModalTentang(e) {
+            if (!e || e.target === document.getElementById('modal-tentang')) {
+                document.getElementById('modal-tentang').classList.add('hidden');
+            }
+        }
+
+        // INITIAL BOOT
+        const urlParams = new URLSearchParams(window.location.search);
+        const roomUrl = urlParams.get('room');
+        initKoneksi(roomUrl);
+        updateAppClock();
+        updateMenuKasusDisplay();
+        const probeParam = urlParams.get('probe');
+        selectProbe(probeParam || 'PELVIS'); // Default into Pelvis Probe or deep-linked slot
+
+        // If direct autostart requested via query param
+        if (urlParams.get('autostart') === '1') {
+            navigasiKeScreen('probe');
+        }
+        const modalParam = urlParams.get('modal');
+        if (modalParam === 'kasus') bukaModalKasus();
+        else if (modalParam === 'panduan') bukaModalPanduan();
+        else if (modalParam === 'koneksi') bukaModalKoneksi();
+        else if (modalParam === 'tentang') bukaModalTentang();
+    </script>
+</body>
+</html>

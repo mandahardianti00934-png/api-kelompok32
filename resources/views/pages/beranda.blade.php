@@ -1,9 +1,168 @@
 @extends('layouts.master')
 
+@section('title', 'PMI Forensic Clock AR — Portal Web Produk AR & REST API PWI 2')
+
 @section('content')
-<div class="container mt-3">
-    {{-- Gunakan tag H3 untuk judul utama dan H4 untuk detail agar tebal --}}
-    <h3>Selamat datang!!</h3>
-    <h4>Perkenalkan saya Manda Hardi Yanti, dari kelas D4SM-48-03 dengan nim 707082400051</h4>
+<div class="card mb-4 overflow-hidden">
+    <div class="card-body p-4 p-lg-5" style="background: linear-gradient(135deg, rgba(10,132,255,0.15) 0%, rgba(15,23,42,0.92) 55%, rgba(16,185,129,0.08) 100%);">
+        <div class="row align-items-center g-4">
+            <div class="col-lg-8">
+                <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill mb-3 small font-mono"
+                     style="background:rgba(10,132,255,0.14);border:1px solid rgba(10,132,255,0.35);color:#93c5fd;">
+                    <span>LIVE LARAVEL 12 + MYSQL + REST API + BASE64</span>
+                </div>
+                <h1 class="display-6 fw-bold mb-3">PMI Forensic Clock AR</h1>
+                <p class="text-secondary mb-4" style="max-width: 640px;">
+                    Platform edukasi forensik berbasis <strong>Boardgame × Mobile Augmented Reality × Web Laravel MVC &amp; REST API</strong>.
+                    Kelola kasus otopsi, konversi bukti gambar ke <strong>teks Base64</strong> di MySQL, dan pantau telemetri inspeksi AR secara langsung.
+                </p>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{{ url('/cases') }}" class="btn btn-primary px-4">Kelola Kasus Forensik</a>
+                    <a href="{{ url('/api-docs') }}" class="btn btn-outline-info px-4">Studio Base64 &amp; REST API</a>
+                    <a href="{{ url('/pmi/dashboard.html') }}" class="btn btn-outline-light px-3">Workstation Dashboard</a>
+                    <a href="{{ url('/pmi/mobile.html') }}" class="btn btn-outline-secondary px-3">Mobile AR Scanner</a>
+                    <a href="{{ url('/pmi/') }}" class="btn btn-outline-secondary px-3">Halaman Produk AR</a>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="p-3 rounded-3" style="background:rgba(6,11,20,0.72);border:1px solid rgba(148,163,184,0.16);">
+                    <div class="small text-secondary font-mono mb-2">STATUS SISTEM KELOMPOK 32</div>
+                    <div class="d-flex justify-content-between py-2 border-bottom border-secondary-subtle small">
+                        <span>Database MySQL</span>
+                        <span class="badge text-bg-success">Terhubung</span>
+                    </div>
+                    <div class="d-flex justify-content-between py-2 border-bottom border-secondary-subtle small">
+                        <span>REST API CRUD</span>
+                        <span class="badge text-bg-primary font-mono">/api/cases</span>
+                    </div>
+                    <div class="d-flex justify-content-between py-2 border-bottom border-secondary-subtle small">
+                        <span>Encoder Base64</span>
+                        <span class="badge text-bg-info font-mono">/api/base64/encode</span>
+                    </div>
+                    <div class="d-flex justify-content-between pt-2 small">
+                        <span>Integrasi AR Log</span>
+                        <span class="badge text-bg-success font-mono">/api/autopsy-logs</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="stat-card h-100">
+            <div class="small text-secondary">Kasus Forensik AR</div>
+            <div class="stat-value text-info font-mono">{{ $stats['total_cases'] }}</div>
+            <div class="small text-secondary">{{ $stats['cases_with_b64'] }} punya gambar Base64</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-card h-100">
+            <div class="small text-secondary">Log Inspeksi AR</div>
+            <div class="stat-value text-success font-mono">{{ $stats['total_logs'] }}</div>
+            <div class="small text-secondary">Tercatat via API &amp; Web</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-card h-100">
+            <div class="small text-secondary">Katalog Produk</div>
+            <div class="stat-value text-primary font-mono">{{ $stats['total_products'] }}</div>
+            <div class="small text-secondary">Modul CRUD + Base64</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-card h-100">
+            <div class="small text-secondary">Kategori Relasi</div>
+            <div class="stat-value text-warning font-mono">{{ $stats['total_categories'] }}</div>
+            <div class="small text-secondary">Eloquent HasMany / BelongsTo</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center py-3">
+                <span>Kasus Forensik AR (Database MySQL)</span>
+                <a href="{{ url('/cases') }}" class="btn btn-sm btn-outline-primary">Lihat Semua</a>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    @forelse ($recentCases as $case)
+                        <div class="col-md-6">
+                            <div class="p-3 rounded-3 h-100 d-flex flex-column justify-content-between"
+                                 style="background:#0b1324;border:1px solid rgba(148,163,184,0.14);">
+                                <div>
+                                    <div class="d-flex align-items-center gap-3 mb-2">
+                                        @if ($case->image_base64)
+                                            <img src="{{ $case->image_base64 }}" alt="{{ $case->title }}" class="b64-thumb">
+                                        @else
+                                            <div class="b64-thumb d-flex align-items-center justify-content-center small text-secondary font-mono">
+                                                {{ $case->case_code }}
+                                            </div>
+                                        @endif
+                                        <div>
+                                            <span class="badge text-bg-primary font-mono">{{ $case->case_code }}</span>
+                                            <div class="fw-semibold mt-1">{{ $case->title }}</div>
+                                        </div>
+                                    </div>
+                                    <div class="small text-secondary mb-2">
+                                        Kategori: <span class="text-light">{{ $case->category?->category_name ?? '-' }}</span>
+                                    </div>
+                                    <div class="d-flex flex-wrap gap-2 small font-mono text-secondary mb-3">
+                                        <span>T: {{ $case->ambient_temp }}°C</span>
+                                        <span>•</span>
+                                        <span>PMI: {{ $case->true_pmi_hours }} jam</span>
+                                        <span>•</span>
+                                        <span>{{ $case->autopsy_logs_count }} log</span>
+                                    </div>
+                                </div>
+                                <a href="{{ route('cases.show', $case->id) }}" class="btn btn-sm btn-outline-info w-100">
+                                    Detail &amp; Base64
+                                </a>
+                            </div>
+                        </div>
+                    @empty
+                        <div class="col-12 text-center text-secondary py-4">
+                            Belum ada data kasus forensik.
+                        </div>
+                    @endforelse
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center py-3">
+                <span>Log Inspeksi AR Terbaru</span>
+                <a href="{{ url('/autopsy-logs') }}" class="btn btn-sm btn-outline-success">Semua Log</a>
+            </div>
+            <div class="card-body p-0">
+                <div class="list-group list-group-flush">
+                    @forelse ($recentLogs as $log)
+                        <a href="{{ route('autopsy-logs.show', $log->id) }}"
+                           class="list-group-item list-group-item-action bg-transparent text-light border-secondary-subtle px-3 py-3">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="badge text-bg-info badge-slot">{{ $log->slot }}</span>
+                                    <strong class="font-mono small">{{ $log->forensicCase?->case_code ?? '-' }}</strong>
+                                </div>
+                                <span class="small text-secondary font-mono">{{ $log->source }}</span>
+                            </div>
+                            <div class="small text-secondary">{{ \Illuminate\Support\Str::limit($log->finding_summary, 88) }}</div>
+                            <div class="d-flex justify-content-between mt-1 small font-mono text-secondary">
+                                <span>Room: {{ $log->room_code }}</span>
+                                <span>{{ $log->created_at?->diffForHumans() }}</span>
+                            </div>
+                        </a>
+                    @empty
+                        <div class="p-4 text-center text-secondary">Belum ada log inspeksi AR.</div>
+                    @endforelse
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 @endsection
