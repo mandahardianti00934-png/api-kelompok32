@@ -15,27 +15,27 @@
         </button>
 
         <div class="collapse navbar-collapse" id="navbarNav">
-            <ul class="navbar-nav ms-auto align-items-lg-center gap-1">
+            <ul class="navbar-nav ms-auto align-items-lg-center gap-1 flex-nowrap">
                 <li class="nav-item">
-                    <a class="nav-link {{ request()->is('/') ? 'active' : '' }}" href="{{ url('/') }}">Beranda</a>
+                    <a class="nav-link text-nowrap px-2 {{ request()->is('/') ? 'active' : '' }}" href="{{ url('/') }}">Beranda</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link {{ request()->is('cases*') ? 'active' : '' }}" href="{{ url('/cases') }}">Kasus AR</a>
+                    <a class="nav-link text-nowrap px-2 {{ request()->is('cases*') ? 'active' : '' }}" href="{{ url('/cases') }}">Kasus AR</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link {{ request()->is('autopsy-logs*') ? 'active' : '' }}" href="{{ url('/autopsy-logs') }}">Log Otopsi</a>
+                    <a class="nav-link text-nowrap px-2 {{ request()->is('autopsy-logs*') ? 'active' : '' }}" href="{{ url('/autopsy-logs') }}">Log AR</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link {{ request()->is('api-docs*') ? 'active' : '' }}" href="{{ url('/api-docs') }}">Base64 &amp; API</a>
+                    <a class="nav-link text-nowrap px-2 {{ request()->is('api-docs*') ? 'active' : '' }}" href="{{ url('/api-docs') }}">Base64 &amp; API</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link {{ request()->is('product*') ? 'active' : '' }}" href="{{ url('/product') }}">Produk</a>
+                    <a class="nav-link text-nowrap px-2 {{ request()->is('product*') ? 'active' : '' }}" href="{{ url('/product') }}">Produk</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link {{ request()->is('category*') ? 'active' : '' }}" href="{{ url('/category') }}">Kategori</a>
+                    <a class="nav-link text-nowrap px-2 {{ request()->is('category*') ? 'active' : '' }}" href="{{ url('/category') }}">Kategori</a>
                 </li>
                 <li class="nav-item ms-lg-2">
-                    <a class="btn btn-primary btn-sm px-3" href="{{ url('/pmi/dashboard.html') }}">
+                    <a class="btn btn-primary btn-sm px-3 text-nowrap" href="{{ url('/pmi/dashboard.html') }}">
                         Workstation AR
                     </a>
                 </li>

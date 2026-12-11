@@ -27,21 +27,21 @@
             <div class="col-lg-4">
                 <div class="p-3 rounded-3" style="background:rgba(6,11,20,0.72);border:1px solid rgba(148,163,184,0.16);">
                     <div class="small text-secondary font-mono mb-2">STATUS SISTEM KELOMPOK 32</div>
-                    <div class="d-flex justify-content-between py-2 border-bottom border-secondary-subtle small">
-                        <span>Database MySQL</span>
-                        <span class="badge text-bg-success">Terhubung</span>
+                    <div class="d-flex justify-content-between align-items-center gap-2 py-2 border-bottom border-secondary-subtle small">
+                        <span class="text-nowrap">Database MySQL</span>
+                        <span class="badge text-bg-success text-nowrap">Terhubung</span>
                     </div>
-                    <div class="d-flex justify-content-between py-2 border-bottom border-secondary-subtle small">
-                        <span>REST API CRUD</span>
-                        <span class="badge text-bg-primary font-mono">/api/cases</span>
+                    <div class="d-flex justify-content-between align-items-center gap-2 py-2 border-bottom border-secondary-subtle small">
+                        <span class="text-nowrap">REST API CRUD</span>
+                        <span class="badge text-bg-primary font-mono text-nowrap">/api/cases</span>
                     </div>
-                    <div class="d-flex justify-content-between py-2 border-bottom border-secondary-subtle small">
-                        <span>Encoder Base64</span>
-                        <span class="badge text-bg-info font-mono">/api/base64/encode</span>
+                    <div class="d-flex justify-content-between align-items-center gap-2 py-2 border-bottom border-secondary-subtle small">
+                        <span class="text-nowrap">Encoder Base64</span>
+                        <span class="badge text-bg-primary font-mono text-nowrap">/api/base64/encode</span>
                     </div>
-                    <div class="d-flex justify-content-between pt-2 small">
-                        <span>Integrasi AR Log</span>
-                        <span class="badge text-bg-success font-mono">/api/autopsy-logs</span>
+                    <div class="d-flex justify-content-between align-items-center gap-2 pt-2 small">
+                        <span class="text-nowrap">Integrasi AR Log</span>
+                        <span class="badge text-bg-success font-mono text-nowrap">/api/autopsy-logs</span>
                     </div>
                 </div>
             </div>
