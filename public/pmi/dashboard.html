@@ -1319,6 +1319,24 @@
         return;
       }
 
+      if (data.tipe === 'GANTI_KASUS') {
+        const targetCase = parseInt(data.kasus || data.id_kasus, 10);
+        if (targetCase >= 1 && targetCase <= 7) {
+          setKoneksiStatus('connected', source);
+          if (targetCase !== kasusAktif) {
+            const sel = document.getElementById('pilih-kasus');
+            if (sel) sel.value = String(targetCase);
+            gantiKasus(false);
+          }
+          const busMsg = document.getElementById('telemetry-bus-msg');
+          if (busMsg) {
+            busMsg.textContent = `Kartu Kasus CS-0${targetCase} tersinkron dari HP`;
+            busMsg.className = 'text-clinical font-bold';
+          }
+        }
+        return;
+      }
+
       if (data.tipe === 'SLOT_INSPECTED' || data.tipe === 'SCAN_SLOT') {
         if (data.verified === false) return;
         const slot = data.slot;
@@ -1326,7 +1344,7 @@
 
         if (data.kasus && data.kasus != kasusAktif) {
           document.getElementById('pilih-kasus').value = data.kasus;
-          gantiKasus();
+          gantiKasus(false);
         }
 
         setKoneksiStatus('connected', source);
@@ -1485,7 +1503,7 @@
       }
     }, 1000);
 
-    function gantiKasus() {
+    function gantiKasus(broadcast = true) {
       kasusAktif = parseInt(document.getElementById('pilih-kasus').value);
       const k = databaseKasus[kasusAktif];
 
@@ -1533,7 +1551,9 @@
       document.getElementById('box-estimasi').classList.add('hidden');
 
       updateInputReadiness();
-      sendToMobile({ tipe: 'GANTI_KASUS', kasus: kasusAktif });
+      if (broadcast) {
+        sendToMobile({ tipe: 'GANTI_KASUS', kasus: kasusAktif });
+      }
     }
 
     function hitungNomogram() {
