@@ -31,6 +31,12 @@ class ForensicCaseSeeder extends Seeder
             public_path('pmi/assets/logo-team-autopsy.png')
         );
 
+        $caseImage = static function (string $filename) use ($defaultLogoBase64): ?string {
+            return Base64ImageHelper::encodeLocalPath(
+                public_path('pmi/assets/cases/' . $filename)
+            ) ?? $defaultLogoBase64;
+        };
+
         $cases = [
             [
                 'case_code'         => 'CS-01',
@@ -44,7 +50,7 @@ class ForensicCaseSeeder extends Seeder
                 'cause_of_death'    => 'Hipotermia / Serangan Jantung di Ruang Dingin',
                 'scenario_desc'     => 'Korban ditemukan telentang di lantai kamar mandi apartemen ber-AC. Suhu ruangan 20°C, pakaian tipis kering, berat badan 68 kg.',
                 'forensic_note'     => 'Penurunan suhu tubuh di ruangan ber-AC 20°C dengan pakaian tipis memiliki Faktor Koreksi 1.0. Lebam yang masih memudar mengonfirmasi PMI di bawah 8 jam.',
-                'image_base64'      => $defaultLogoBase64,
+                'image_base64'      => $caseImage('cs-01.jpg'),
             ],
             [
                 'case_code'         => 'CS-02',
@@ -58,7 +64,7 @@ class ForensicCaseSeeder extends Seeder
                 'cause_of_death'    => 'Kematian di Ruang Panas Tertutup',
                 'scenario_desc'     => 'Korban ditemukan telungkup di gudang pabrik tertutup bersuhu 33°C, memakai jaket tebal, berat badan 55 kg.',
                 'forensic_note'     => 'Suhu ruangan tinggi (33°C) dan jaket tebal (CF 1.3) menahan pelepasan panas sehingga suhu rektal masih 34.5°C meski sudah meninggal 11 jam.',
-                'image_base64'      => $defaultLogoBase64,
+                'image_base64'      => $caseImage('cs-02.jpg'),
             ],
             [
                 'case_code'         => 'CS-03',
@@ -72,7 +78,7 @@ class ForensicCaseSeeder extends Seeder
                 'cause_of_death'    => 'Kematian Lanjut Area Terbuka (>18-24 Jam)',
                 'scenario_desc'     => 'Korban ditemukan di semak kebun terbuka bersuhu 24°C, memakai kemeja normal, berat badan 75 kg.',
                 'forensic_note'     => 'Suhu tubuh hampir ekuilibrium dengan suhu kebun (25.5°C vs 24°C) disertai marbling vena hijau nyata di abdomen.',
-                'image_base64'      => $defaultLogoBase64,
+                'image_base64'      => $caseImage('cs-03.jpg'),
             ],
             [
                 'case_code'         => 'CS-04',
@@ -86,7 +92,7 @@ class ForensicCaseSeeder extends Seeder
                 'cause_of_death'    => 'Tenggelam Air Tawar (Hemodilusi)',
                 'scenario_desc'     => 'Korban ditemukan mengambang di tepi danau air tawar bersuhu 22°C, pakaian basah kuyup, berat badan 65 kg.',
                 'forensic_note'     => 'Air menghantarkan panas tubuh 2x lebih cepat (CF 0.5). Busa putih halus pada hidung dan mulut khas asfiksia tenggelam air tawar.',
-                'image_base64'      => $defaultLogoBase64,
+                'image_base64'      => $caseImage('cs-04.jpg'),
             ],
             [
                 'case_code'         => 'CS-05',
@@ -100,7 +106,7 @@ class ForensicCaseSeeder extends Seeder
                 'cause_of_death'    => 'Tenggelam Air Laut (Edema Hipertonik)',
                 'scenario_desc'     => 'Korban ditemukan terdampar di dermaga pesisir bersuhu air 26°C, pakaian basah air asin, berat badan 70 kg.',
                 'forensic_note'     => 'Salinitas air laut hipertonik memicu edema paru akut masif dan menghasilkan busa kasar kemerahan.',
-                'image_base64'      => $defaultLogoBase64,
+                'image_base64'      => $caseImage('cs-05.jpg'),
             ],
             [
                 'case_code'         => 'CS-06',
@@ -114,7 +120,7 @@ class ForensicCaseSeeder extends Seeder
                 'cause_of_death'    => 'Asfiksia Mekanik (Gantung Diri)',
                 'scenario_desc'     => 'Korban ditemukan tergantung pada palang ventilasi kamar kos ber-AC bersuhu 18°C, kaos tipis, berat badan 60 kg.',
                 'forensic_note'     => 'Posisi tergantung vertikal memaksa darah turun ke tungkai bawah disertai jejas jerat berbentuk V pada leher.',
-                'image_base64'      => $defaultLogoBase64,
+                'image_base64'      => $caseImage('cs-06.jpg'),
             ],
             [
                 'case_code'         => 'CS-07',
@@ -128,7 +134,7 @@ class ForensicCaseSeeder extends Seeder
                 'cause_of_death'    => 'Intoksikasi Metanol Akut',
                 'scenario_desc'     => 'Korban ditemukan di sofa ruangan bersuhu 24°C bersama botol minuman keras oplosan, kemeja normal, berat badan 72 kg.',
                 'forensic_note'     => 'Metabolit asam format dari metanol memicu asidosis metabolik dengan sianosis bibir gelap dan pupil midriasis.',
-                'image_base64'      => $defaultLogoBase64,
+                'image_base64'      => $caseImage('cs-07.jpg'),
             ],
         ];
 
