@@ -156,7 +156,7 @@ class ForensicCaseSeeder extends Seeder
                 'measured_temp'    => 31.5,
                 'estimated_pmi'    => 5.5,
                 'accuracy_score'   => 100,
-                'evidence_base64'  => $defaultLogoBase64,
+                'evidence_base64'  => $seededCases['CS-01']->image_base64,
             ]);
 
             AutopsyLog::create([
@@ -168,7 +168,7 @@ class ForensicCaseSeeder extends Seeder
                 'measured_temp'    => 26.0,
                 'estimated_pmi'    => 5.5,
                 'accuracy_score'   => 95,
-                'evidence_base64'  => $defaultLogoBase64,
+                'evidence_base64'  => $seededCases['CS-04']->image_base64,
             ]);
 
             AutopsyLog::create([
@@ -180,8 +180,14 @@ class ForensicCaseSeeder extends Seeder
                 'measured_temp'    => 29.5,
                 'estimated_pmi'    => 7.0,
                 'accuracy_score'   => 100,
-                'evidence_base64'  => $defaultLogoBase64,
+                'evidence_base64'  => $seededCases['CS-06']->image_base64,
             ]);
+        } else {
+            AutopsyLog::with('forensicCase')->get()->each(function (AutopsyLog $log) use ($defaultLogoBase64) {
+                if ($log->forensicCase && ($log->evidence_base64 === null || $log->evidence_base64 === $defaultLogoBase64)) {
+                    $log->update(['evidence_base64' => $log->forensicCase->image_base64]);
+                }
+            });
         }
     }
 }
