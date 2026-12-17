@@ -48,7 +48,11 @@ function readQueue(string $file): array {
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($action === 'ping') {
-        echo json_encode(['status' => 'ok', 'service' => 'pmi-vps-relay']);
+        echo json_encode([
+            'status' => 'ok',
+            'service' => 'pmi-vps-relay',
+            'now' => (int)(microtime(true) * 1000)
+        ]);
         exit;
     }
 
@@ -57,9 +61,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $wantDir = $target === 'mobile' ? ['d2m'] : ['m2d', 'unity'];
 
     $files = [getRoomFile($room)];
-    if ($target === 'dash' && $room !== 'PMI-GLOBAL') {
-        $files[] = getRoomFile('PMI-GLOBAL');
-    }
 
     $out = [];
     foreach ($files as $file) {
