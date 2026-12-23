@@ -844,6 +844,67 @@
   border-color: var(--color-accent);
   background: var(--color-accent-soft);
 }
+
+/* 3D Box & Boardgame Visual Showcase */
+.showcase-3d-frame {
+  width: 100%;
+  height: 490px;
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  background: #070b13;
+  box-shadow: 0 20px 54px rgba(2, 6, 23, 0.55);
+  margin-bottom: var(--space-lg);
+}
+
+.showcase-3d-frame iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+.artwork-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-md);
+}
+
+@media (max-width: 52rem) {
+  .showcase-3d-frame {
+    height: 390px;
+  }
+  .artwork-gallery-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.artwork-card {
+  background: var(--color-paper-2);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  padding: var(--space-sm);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.artwork-card img {
+  width: 100%;
+  height: 210px;
+  object-fit: cover;
+  border-radius: var(--radius-inner);
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  background: #050a14;
+}
+
+.artwork-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  padding: 2px 4px;
+}
   </style>
 </head>
 <body>
@@ -989,6 +1050,50 @@
     </div>
   </section>
 
+  <!-- Section 0: Visual Kemasan Box & Papan Board Game 3D -->
+  <section id="visual-3d" class="section-block" aria-labelledby="head-visual-3d" style="padding-bottom: 0;">
+    <div class="section-head" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+      <div>
+        <h2 id="head-visual-3d" class="section-title">Visual Box &amp; Papan Board Game 3D</h2>
+        <p class="spec-desc" style="margin-top:4px;">Putar model 3D 360°, buka tutup box rigid 30×30×5 cm, dan bentangkan papan anatomi lipat dua secara interaktif.</p>
+      </div>
+      <a href="box-3d.html" target="_blank" class="btn btn-primary btn-nav">Buka Layar Penuh 3D ↗</a>
+    </div>
+
+    <div class="showcase-3d-frame">
+      <iframe src="box-3d.html?embed=1" title="Visual 3D Box dan Papan Board Game PMI Forensic Clock AR" loading="lazy"></iframe>
+    </div>
+
+    <div class="artwork-gallery-grid">
+      <div class="artwork-card">
+        <img src="assets/box3d/top.jpg" alt="Desain Tutup Depan Box PMI Forensic Clock AR">
+        <div class="artwork-card-head">
+          <span class="slot-title">Tutup Box Depan</span>
+          <span class="stage-tag">30 × 30 × 5 cm</span>
+        </div>
+        <p class="spec-desc" style="padding:0 4px 4px;">Identitas taktis Forensic Clock: A.U.T.O.P.S.Y &amp; Fakultas Kedokteran Telkom University.</p>
+      </div>
+
+      <div class="artwork-card">
+        <img src="assets/box3d/board-main.jpg" alt="Papan Utama Blueprint Anatomi PMI Forensic Clock AR">
+        <div class="artwork-card-head">
+          <span class="slot-title">Papan Utama Anatomi</span>
+          <span class="stage-tag">Lipat 2 • 4 Slot AR</span>
+        </div>
+        <p class="spec-desc" style="padding:0 4px 4px;">Papan blueprint anatomi 40,6 × 27,9 cm dengan slot Kepala, Dada, Abdomen, dan Pelvis.</p>
+      </div>
+
+      <div class="artwork-card">
+        <img src="assets/box3d/bottom.jpg" alt="Desain Belakang Box PMI Forensic Clock AR">
+        <div class="artwork-card-head">
+          <span class="slot-title">Bagian Belakang Box</span>
+          <span class="stage-tag">2–4 Pemain • 15–25 Mnt</span>
+        </div>
+        <p class="spec-desc" style="padding:0 4px 4px;">Ringkasan alur permainan forensik AR dan spesifikasi sesi praktikum.</p>
+      </div>
+    </div>
+  </section>
+
   <!-- Section 1: Komponen Fisik & Perangkat -->
   <section id="komponen" class="section-block" aria-labelledby="head-komponen">
     <div class="section-head">
@@ -1043,6 +1148,14 @@
             <div>
               <div class="slot-title">Scanner Mobile AR</div>
               <div class="slot-sub">Pemindai 3D &amp; telemetri</div>
+            </div>
+            <span class="case-link">Buka</span>
+          </a>
+
+          <a href="box-3d.html" target="_blank" class="platform-link-row">
+            <div>
+              <div class="slot-title">Model 3D Box &amp; Papan</div>
+              <div class="slot-sub">Preview kemasan 360° &amp; .GLB</div>
             </div>
             <span class="case-link">Buka</span>
           </a>

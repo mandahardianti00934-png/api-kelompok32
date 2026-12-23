@@ -18,10 +18,11 @@
                 </p>
                 <div class="d-flex flex-wrap gap-2">
                     <a href="{{ url('/cases') }}" class="btn btn-primary px-4">Kelola Kasus Forensik</a>
-                    <a href="{{ url('/api-docs') }}" class="btn btn-outline-info px-4">Studio Base64 &amp; REST API</a>
+                    <a href="{{ url('/pmi/box-3d.html') }}" class="btn btn-outline-info px-4">Lihat Box &amp; Papan 3D</a>
+                    <a href="{{ url('/api-docs') }}" class="btn btn-outline-info px-3">Studio Base64 &amp; API</a>
                     <a href="{{ url('/pmi/dashboard.html') }}" class="btn btn-outline-light px-3">Workstation Dashboard</a>
                     <a href="{{ url('/pmi/mobile.html') }}" class="btn btn-outline-secondary px-3">Mobile AR Scanner</a>
-                    <a href="{{ url('/pmi/') }}" class="btn btn-outline-secondary px-3">Halaman Produk AR</a>
+                    <a href="{{ url('/pmi/') }}" class="btn btn-outline-secondary px-3">Landing AR</a>
                 </div>
             </div>
             <div class="col-lg-4">
@@ -76,6 +77,85 @@
             <div class="small text-secondary">Kategori Relasi</div>
             <div class="stat-value text-warning font-mono">{{ $stats['total_categories'] }}</div>
             <div class="small text-secondary">Eloquent HasMany / BelongsTo</div>
+        </div>
+    </div>
+</div>
+
+<!-- Visual Showcase: Box & Papan Board Game 3D -->
+<div class="card mb-4 overflow-hidden">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+        <div>
+            <span class="fw-bold">Visual Produk: Box Kemasan &amp; Papan Board Game 3D</span>
+            <span class="badge text-bg-primary font-mono ms-2">30 × 30 × 5 cm • Interactive 3D</span>
+        </div>
+        <a href="{{ url('/pmi/box-3d.html') }}" target="_blank" class="btn btn-sm btn-outline-info">
+            Buka Layar Penuh 3D ↗
+        </a>
+    </div>
+    <div class="card-body">
+        <div class="row g-4 align-items-stretch">
+            <div class="col-lg-7">
+                <div class="rounded-3 overflow-hidden position-relative h-100"
+                     style="min-height: 440px; background: #070b13; border: 1px solid rgba(56,189,248,0.28);">
+                    <iframe
+                        src="{{ url('/pmi/box-3d.html?embed=1') }}"
+                        title="Model 3D Interaktif Box dan Papan Board Game PMI Forensic Clock AR"
+                        style="width: 100%; height: 100%; min-height: 440px; border: 0; display: block;"
+                        loading="lazy">
+                    </iframe>
+                </div>
+            </div>
+            <div class="col-lg-5 d-flex flex-column gap-3">
+                <div class="p-2 rounded-3" style="background:#0b1324;border:1px solid rgba(148,163,184,0.16);">
+                    <div class="d-flex justify-content-between align-items-center px-1 mb-2">
+                        <span class="small fw-semibold text-light">Papan Utama Anatomi (Lipat 2 + 4 Slot AR)</span>
+                        <span class="badge text-bg-info font-mono" style="font-size:0.68rem;">40,6 × 27,9 cm</span>
+                    </div>
+                    <img src="{{ url('/pmi/assets/box3d/board-main.jpg') }}"
+                         alt="Papan Utama Blueprint Anatomi PMI Forensic Clock AR"
+                         class="w-100 rounded-2"
+                         style="height: 190px; object-fit: cover; cursor: zoom-in; border: 1px solid rgba(56,189,248,0.2);"
+                         onclick="openVisualLightbox(this.src, 'Papan Utama Anatomi (Lipat 2 — 40,6 × 27,9 cm)')">
+                </div>
+
+                <div class="row g-3 flex-grow-1">
+                    <div class="col-6">
+                        <div class="p-2 rounded-3 h-100 d-flex flex-column" style="background:#0b1324;border:1px solid rgba(148,163,184,0.16);">
+                            <div class="small fw-semibold text-light px-1 mb-2">Tutup Depan Box</div>
+                            <img src="{{ url('/pmi/assets/box3d/top.jpg') }}"
+                                 alt="Desain Tutup Depan Box PMI Forensic Clock AR"
+                                 class="w-100 rounded-2 flex-grow-1"
+                                 style="height: 165px; object-fit: cover; cursor: zoom-in; border: 1px solid rgba(56,189,248,0.2);"
+                                 onclick="openVisualLightbox(this.src, 'Tutup Depan Box Rigid (30 × 30 × 5 cm)')">
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="p-2 rounded-3 h-100 d-flex flex-column" style="background:#0b1324;border:1px solid rgba(148,163,184,0.16);">
+                            <div class="small fw-semibold text-light px-1 mb-2">Belakang Box</div>
+                            <img src="{{ url('/pmi/assets/box3d/bottom.jpg') }}"
+                                 alt="Desain Bagian Belakang Box PMI Forensic Clock AR"
+                                 class="w-100 rounded-2 flex-grow-1"
+                                 style="height: 165px; object-fit: cover; cursor: zoom-in; border: 1px solid rgba(56,189,248,0.2);"
+                                 onclick="openVisualLightbox(this.src, 'Bagian Belakang Box — Briefing & Informasi Permainan')">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Lightbox Modal untuk Perbesar Gambar Box & Papan -->
+<div class="modal fade" id="visualLightboxModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content" style="background:#0b1324;border:1px solid rgba(56,189,248,0.35);">
+            <div class="modal-header border-secondary-subtle py-2 px-3">
+                <h6 class="modal-title fw-semibold text-light" id="visualLightboxTitle">Preview Visual</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body p-2 text-center">
+                <img id="visualLightboxImg" src="" alt="Preview" class="img-fluid rounded-2" style="max-height:78vh;">
+            </div>
         </div>
     </div>
 </div>
@@ -166,3 +246,14 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    function openVisualLightbox(src, title) {
+        document.getElementById('visualLightboxImg').src = src;
+        document.getElementById('visualLightboxTitle').textContent = title;
+        const modal = new bootstrap.Modal(document.getElementById('visualLightboxModal'));
+        modal.show();
+    }
+</script>
+@endpush
